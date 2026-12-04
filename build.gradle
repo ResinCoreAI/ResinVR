@@ -5,6 +5,20 @@ plugins {
 subprojects {
     apply plugin: "java"
 
+    // Resin VR: Minecraft 26.2 asks for Mojang's own LWJGL builds ("3.4.1-mojang-…"), which Loom 1.15 only looks for on
+    // Maven Central. Loom's projects compile and remap against the plain release there instead; nothing of it is
+    // bundled, and the game brings its own LWJGL at run time.
+    if (project.name == "common" || project.name == "fabric" || project.name == "stubs") {
+        configurations.configureEach {
+            resolutionStrategy.eachDependency { details ->
+                if (details.requested.group == "org.lwjgl" && details.requested.version?.contains("-mojang")) {
+                    details.useVersion(details.requested.version.replaceAll(/-mojang.*$/, ""))
+                    details.because("Mojang's LWJGL builds aren't on Maven Central")
+                }
+            }
+        }
+    }
+
     base.archivesName = mod_id
     version = rootProject.minecraft_version + "-" + rootProject.mod_version
     group = rootProject.maven_group
