@@ -1,22 +1,18 @@
 modLoader = "javafml"
 loaderVersion = "[44,45)"
-issueTrackerURL = "https://github.com/Vivecraft/VivecraftMod/issues"
+issueTrackerURL = "https://github.com/ResinCoreAI/ResinVR/issues"
 license = "LGPLv3"
 
 [[mods]]
 modId = "vivecraft"
 version = "${version}"
-displayName = "Vivecraft"
-displayURL = "https://modrinth.com/mod/vivecraft"
+displayName = "Resin VR"
+displayURL = "https://github.com/ResinCoreAI/ResinVR"
 logoFile = "vivecraft_icon.png"
-authors = "fayer3, Ferri_Arnus, IMS, jrbudda, minecraft player, Techjar"
+authors = "Puirkle, fayer3, Ferri_Arnus, IMS, jrbudda, minecraft player, Techjar"
 displayTest = "IGNORE_SERVER_VERSION"
 description = '''
-The VR mod for any loader!
-
-Support us on Ko-Fi: https://ko-fi.com/vivecraft
-
-Discord: https://discord.gg/jYyyv7zhSW
+ResinCraft's VR mod, based on Vivecraft: play Minecraft with any SteamVR or OpenXR headset.
 '''
 updateJSONURL = "https://raw.githubusercontent.com/Vivecraft/VivecraftMod/forge-versions/forge_updates.json"
 
