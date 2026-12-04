@@ -22,7 +22,8 @@ import java.lang.management.MemoryManagerMXBean;
 public class VRState {
 
     public static boolean vrRunning = false;
-    public static boolean vrEnabled = false;
+    // Resin VR: the ResinCraft Launcher's VR mode passes -Dresinvr.start=true when a VR runtime is running.
+    public static boolean vrEnabled = Boolean.getBoolean("resinvr.start");
     public static boolean vrInitialized = false;
 
     public static void initializeVR() {
