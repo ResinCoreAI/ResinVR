@@ -3,10 +3,11 @@
   "id": "vivecraft",
   "version": "${version}",
 
-  "name": "Vivecraft",
-  "description": "The VR mod for any loader!",
+  "name": "Resin VR",
+  "description": "ResinCraft's VR mod, based on Vivecraft: play Minecraft with any SteamVR or OpenXR headset.",
   "icon": "vivecraft_icon.png",
   "authors": [
+    "Puirkle",
     "fayer3",
     "Ferri_Arnus",
     "IMS",
@@ -55,9 +56,9 @@
     "another-mod": "*"
   },
   "contact": {
-    "homepage": "https://modrinth.com/mod/vivecraft",
-    "issues": "https://github.com/Vivecraft/VivecraftMod/issues",
-    "sources": "https://github.com/Vivecraft/VivecraftMod"
+    "homepage": "https://github.com/ResinCoreAI/ResinVR",
+    "issues": "https://github.com/ResinCoreAI/ResinVR/issues",
+    "sources": "https://github.com/ResinCoreAI/ResinVR"
   },
   "custom": {
     "mc-publish": {

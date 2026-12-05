@@ -29,6 +29,8 @@ public class UpdateChecker {
     public static String NEWEST_VERSION = "";
 
     public static boolean checkForUpdates() {
+        // Resin VR: updates come through the ResinCraft Launcher, not Vivecraft's Modrinth page.
+        if (true) return false;
         VRSettings.LOGGER.info("Vivecraft: Checking for Updates");
 
         char updateType;

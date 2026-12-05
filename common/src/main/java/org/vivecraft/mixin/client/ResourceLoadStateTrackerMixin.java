@@ -15,6 +15,13 @@ import org.vivecraft.client_vr.settings.VRSettings;
 @Mixin(value = ResourceLoadStateTracker.class, priority = 9999)
 public abstract class ResourceLoadStateTrackerMixin {
 
+    /** Resin VR: the ResinCraft Launcher's VR mode passes -Dresinvr.start=true (a VR runtime is running) or false. */
+    @org.spongepowered.asm.mixin.Unique
+    private static Boolean resinvr$launcherStart() {
+        String start = System.getProperty("resinvr.start");
+        return start == null || start.isBlank() ? null : Boolean.valueOf(start.trim());
+    }
+
     @Shadow
     @Nullable
     private ResourceLoadStateTracker.ReloadState reloadState;
@@ -24,10 +31,12 @@ public abstract class ResourceLoadStateTrackerMixin {
         if (this.reloadState != null && this.reloadState.reloadReason == ResourceLoadStateTracker.ReloadReason.INITIAL) {
             // init vr after first resource loading
             try {
-                if (ClientDataHolderVR.getInstance().vrSettings.vrEnabled &&
-                    ClientDataHolderVR.getInstance().vrSettings.rememberVr)
-                {
-                    VRState.VR_ENABLED = true;
+                Boolean resinStart = resinvr$launcherStart();
+            if (resinStart != null ? resinStart : (ClientDataHolderVR.getInstance().vrSettings.vrEnabled &&
+                    ClientDataHolderVR.getInstance().vrSettings.rememberVr))
+            {
+                VRState.VR_ENABLED = true;
+                ClientDataHolderVR.getInstance().vrSettings.vrEnabled = true;
                     VRState.initializeVR();
                 } else {
                     ClientDataHolderVR.getInstance().vrSettings.vrEnabled = false;
