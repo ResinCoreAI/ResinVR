@@ -38,11 +38,16 @@ The ResinCraft launcher passes `-Dresinvr.start=true|false` in VR mode; ResinVR 
 ```
 
 Needs JDK 25 for Gradle (picked up from the daemon toolchain file) and JDK 21 for Minecraft 1.21.x.
-Jars land in `mc/<version>/<loader>/build/libs/`.
+Jars land in `mc/<version>/<loader>/build/libs/`, Quest copies (`*-quest.jar`) in `build/quest/`.
+
+- `-Presinvr.noForge` leaves out the Forge layers (their first setup downloads a lot from Forge's server).
+- `-Presinvr.quilt` runs a Fabric layer on Quilt's loader.
+- The Minecraft code lives once in `mc/common`; `//#if MC >= 1.21.2` lines pick per version (see PLAN.md).
 
 ## Status
 
-Phase 1: Minecraft 1.21 / 1.21.1 on Fabric (and Quilt) and NeoForge.
+Minecraft 1.21 / 1.21.1 and 1.21.4 on Fabric (and Quilt) and NeoForge; Meta Quest (standalone) through
+the Resin Launcher Quest app. Forge 1.21.1 is written but not built yet.
 Stereo rendering, head tracking, controller movement, turning, buttons and pointing, menus and the
 HUD as panels in the world. Tested with the desktop preview; not yet on a headset.
 

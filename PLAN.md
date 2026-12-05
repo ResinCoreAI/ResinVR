@@ -34,13 +34,16 @@ core/              Java 8, no dependencies. Math (vectors, quaternions, poses, a
                    config, VR session state machine, desktop preview runtime.
 runtime-openxr/    Java 8. OpenXR backend on LWJGL 3 (instance, session, swapchains,
                    actions with bindings for common controllers). Depends on core only.
-mc/<version>/common/     Minecraft code for one rendering era, Mojang names, no loader API:
-                         mixins for stereo rendering, camera, input, GUI in 3D, hooks.
-mc/<version>/<loader>/   Thin layer: entrypoint, metadata, logging, packaging.
+mc/common/               Minecraft code shared by every modern version and loader, Mojang names,
+                         no loader API: mixins for stereo rendering, camera, input, GUI in 3D.
+                         Version differences are `//#if MC >= 1.21.2` branches (see below).
+mc/<version>/<loader>/   Thin layer: entrypoint, metadata, packaging. Its build runs the
+                         preprocessor over mc/common for that version and loader.
+buildSrc/                The preprocessor and the `resinvr.mc` Gradle plugin.
 ```
 
-Everything is one Gradle build (`./gradlew build`), each loader layer pulling in `common` as
-sources and nesting `core`, `runtime-openxr` and the LWJGL OpenXR module (plus its loader
+Everything is one Gradle build (`./gradlew build`), each loader layer pulling in `mc/common` as
+preprocessed sources and nesting `core`, `runtime-openxr` and the LWJGL OpenXR module (plus its loader
 natives) inside the mod jar.
 
 How a VR frame works (all versions):
@@ -57,8 +60,22 @@ moved by the mouse, side-by-side mirror), so the full renderer can be tested on 
 
 ### Rendering eras
 
-Minecraft's renderer changed in steps. Each step is one `common` code family; versions inside a
-family differ only in small ways, handled with a comment preprocessor (`//? if >=1.21.3`) at build time.
+Minecraft's renderer changed in steps. Modern versions share `mc/common`; differences are
+preprocessor branches, evaluated per target at build time:
+
+```java
+//#if MC >= 1.21.2 && !FORGE       conditions: MC <op> <version>, FABRIC, FORGE, NEOFORGE, !, &&, ||
+    new code
+//#elif MC >= 1.21
+    ...
+//#else
+    old code
+//#endif
+//#file MC >= 1.21.5               first lines of a file: the whole file only for these targets
+```
+Inactive lines become blank, so line numbers stay right. The mixin config is generated from the
+mixin classes left after preprocessing. When an era differs too much (likely M7's renderer
+rewrite), its renderer classes become `//#file`-gated siblings instead of long branches.
 
 | Era | Versions | What defines it |
 |-----|----------|-----------------|
@@ -111,6 +128,17 @@ Known gaps after phase 1 (next up):
   (`D:\!CodingD\...`); run them from a mapped drive (`subst`) or another folder.
 
 ### Phase 2 - widen the range of versions
+Progress:
+- [x] Shared `mc/common` with the build-time preprocessor (`buildSrc`, unit tested).
+- [x] Fabric and NeoForge 1.21.4 (era M6): smoke test passes on both.
+- [x] Quilt: the Fabric jar loads and passes the smoke test on Quilt Loader 0.30.2
+      (`-Presinvr.quilt`; 1.21.1).
+- [ ] Forge 1.21.1: layer written (ForgeGradle 7, MixinExtras nested); its first setup keeps timing
+      out on Forge's Maven server, so it is not built or tested yet. `-Presinvr.noForge` skips it.
+- [ ] Widen each jar to its whole era (1.21.2/1.21.3 next to 1.21.4, 1.20.5/1.20.6 next to 1.21.1),
+      each version tested once.
+
+Steps:
 1. NeoForge and Forge for 1.21.1, Quilt check.
 2. Eras M6, M7, M8 (1.21.2 up to the newest 26.x) for Fabric and NeoForge; Forge where it exists.
 3. Eras M4, M3 (1.17 - 1.20.4), then M2, M1 (1.13 - 1.16.5) for Fabric and Forge.
