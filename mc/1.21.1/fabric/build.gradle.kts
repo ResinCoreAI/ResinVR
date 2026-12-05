@@ -62,3 +62,12 @@ tasks.processResources {
     inputs.properties(props)
     filesMatching("fabric.mod.json") { expand(props) }
 }
+
+// Resin Launcher installs only files ending in -quest.jar on a Meta Quest, and never those on a PC.
+// The same jar runs on both, so the Quest file is a renamed copy.
+val questJar by tasks.registering(Copy::class) {
+    from(tasks.remapJar)
+    into(layout.buildDirectory.dir("quest"))
+    rename { it.removeSuffix(".jar") + "-quest.jar" }
+}
+tasks.build { dependsOn(questJar) }

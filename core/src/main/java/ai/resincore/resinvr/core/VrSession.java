@@ -58,6 +58,14 @@ public final class VrSession {
     public List<RuntimeProvider> providers() { return Collections.unmodifiableList(providers); }
 
     /** Reads -Dresinvr.start (set by the ResinCraft launcher's VR mode) and -Dresinvr.preview. */
+    /**
+     * True when the game itself runs on the headset (Android, such as a Meta Quest): the desktop preview
+     * makes no sense there.
+     */
+    public static boolean isStandaloneHeadset() {
+        return System.getProperty("os.version", "").startsWith("Android-");
+    }
+
     public static Request requestFromSystemProperties(VrConfig config) {
         if (Boolean.getBoolean("resinvr.preview")) return Request.FORCE_PREVIEW;
         String start = System.getProperty("resinvr.start");
@@ -73,7 +81,9 @@ public final class VrSession {
     public boolean start(boolean allowPreview) {
         if (runtime != null) return true;
         StringBuilder reasons = new StringBuilder();
+        String only = System.getProperty("resinvr.provider", "").trim();
         for (RuntimeProvider p : providers) {
+            if (!only.isEmpty() && !p.name().equalsIgnoreCase(only)) continue;
             VrRuntime candidate = null;
             try {
                 candidate = p.create();
@@ -90,13 +100,13 @@ public final class VrSession {
             }
         }
         lastHeadsetProblem = reasons.length() == 0 ? "no VR backend available" : reasons.toString();
-        if (allowPreview) {
+        if (allowPreview && !isStandaloneHeadset()) {
             PreviewRuntime preview = new PreviewRuntime("no headset - " + lastHeadsetProblem);
             preview.start();
             use(preview);
             return true;
         }
-        status = "No VR headset found (" + lastHeadsetProblem + "). Playing on the monitor.";
+        status = "No VR headset found (" + lastHeadsetProblem + "). Playing without VR.";
         Log.info(status);
         return false;
     }

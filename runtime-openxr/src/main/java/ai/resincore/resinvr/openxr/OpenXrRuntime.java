@@ -111,8 +111,12 @@ public final class OpenXrRuntime implements VrRuntime {
     public void start() throws VrException {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             // The spec requires asking for the graphics requirements before creating the session.
-            XrGraphicsRequirementsOpenGLKHR req = XrGraphicsRequirementsOpenGLKHR.calloc(stack).type$Default();
-            check(KHROpenGLEnable.xrGetOpenGLGraphicsRequirementsKHR(instance, systemId, req), "xrGetOpenGLGraphicsRequirementsKHR");
+            if (AndroidXr.active()) {
+                AndroidXr.checkGraphicsRequirements(instance, systemId);
+            } else {
+                XrGraphicsRequirementsOpenGLKHR req = XrGraphicsRequirementsOpenGLKHR.calloc(stack).type$Default();
+                check(KHROpenGLEnable.xrGetOpenGLGraphicsRequirementsKHR(instance, systemId, req), "xrGetOpenGLGraphicsRequirementsKHR");
+            }
 
             long binding = graphicsBinding(stack);
             PointerBuffer ptr = stack.mallocPointer(1);
@@ -145,6 +149,7 @@ public final class OpenXrRuntime implements VrRuntime {
     }
 
     private long graphicsBinding(MemoryStack stack) throws VrException {
+        if (AndroidXr.active()) return AndroidXr.graphicsBinding(stack);
         Platform platform = Platform.get();
         if (platform == Platform.WINDOWS) {
             long dc = org.lwjgl.opengl.WGL.wglGetCurrentDC();
@@ -214,7 +219,9 @@ public final class OpenXrRuntime implements VrRuntime {
             check(xrEnumerateSwapchainImages(handle, count, null), "xrEnumerateSwapchainImages");
             int n = count.get(0);
             XrSwapchainImageOpenGLKHR.Buffer images = XrSwapchainImageOpenGLKHR.calloc(n);
-            for (XrSwapchainImageOpenGLKHR img : images) img.type$Default();
+            // XrSwapchainImageOpenGLESKHR has the same layout, only another type.
+            int imageType = AndroidXr.active() ? AndroidXr.TYPE_SWAPCHAIN_IMAGE_OPENGL_ES : KHROpenGLEnable.XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_KHR;
+            for (XrSwapchainImageOpenGLKHR img : images) img.type(imageType);
             check(xrEnumerateSwapchainImages(handle, count, XrSwapchainImageBaseHeader.create(images.address(), n)),
                     "xrEnumerateSwapchainImages");
             int[] textures = new int[n];
@@ -344,7 +351,9 @@ public final class OpenXrRuntime implements VrRuntime {
 
             int prevRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
             int prevDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-            boolean srgb = GL11.glIsEnabled(GL30.GL_FRAMEBUFFER_SRGB);
+            // OpenGL ES encodes into sRGB targets unless EXT_sRGB_write_control turns it off (it is on by
+            // default there and glIsEnabled may not know it); the game's colors are already encoded.
+            boolean srgb = AndroidXr.active() || GL11.glIsEnabled(GL30.GL_FRAMEBUFFER_SRGB);
             if (srgb) GL11.glDisable(GL30.GL_FRAMEBUFFER_SRGB);
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, copyFramebuffer);
             GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, texture, 0);

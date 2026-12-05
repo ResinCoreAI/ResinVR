@@ -46,8 +46,10 @@ public final class OpenXrProvider implements RuntimeProvider {
         loadLoader();
         XrInstance instance = null;
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            if (!hasExtension(stack, KHROpenGLEnable.XR_KHR_OPENGL_ENABLE_EXTENSION_NAME)) {
-                throw new VrException("the active OpenXR runtime does not support OpenGL");
+            boolean android = AndroidXr.active();
+            String graphicsExt = android ? AndroidXr.EXT_OPENGL_ES : KHROpenGLEnable.XR_KHR_OPENGL_ENABLE_EXTENSION_NAME;
+            if (!hasExtension(stack, graphicsExt)) {
+                throw new VrException("the active OpenXR runtime does not support " + (android ? "OpenGL ES" : "OpenGL"));
             }
             XrApplicationInfo app = XrApplicationInfo.calloc(stack)
                     .applicationName(stack.UTF8("Minecraft (ResinVR)"))
@@ -55,8 +57,11 @@ public final class OpenXrProvider implements RuntimeProvider {
                     .engineName(stack.UTF8("ResinVR"))
                     .engineVersion(1)
                     .apiVersion(XR_CURRENT_API_VERSION);
-            PointerBuffer extensions = stack.mallocPointer(1).put(0, stack.UTF8(KHROpenGLEnable.XR_KHR_OPENGL_ENABLE_EXTENSION_NAME));
+            boolean androidInstance = android && hasExtension(stack, AndroidXr.EXT_ANDROID_CREATE_INSTANCE);
+            PointerBuffer extensions = stack.mallocPointer(androidInstance ? 2 : 1).put(0, stack.UTF8(graphicsExt));
+            if (androidInstance) extensions.put(1, stack.UTF8(AndroidXr.EXT_ANDROID_CREATE_INSTANCE));
             XrInstanceCreateInfo info = XrInstanceCreateInfo.calloc(stack).type$Default()
+                    .next(androidInstance ? AndroidXr.instanceCreateInfo(stack) : 0L)
                     .applicationInfo(app)
                     .enabledExtensionNames(extensions);
             PointerBuffer ptr = stack.mallocPointer(1);
@@ -94,10 +99,14 @@ public final class OpenXrProvider implements RuntimeProvider {
     private static synchronized void loadLoader() throws VrException {
         if (loaderLoaded) return;
         try {
-            String loader = extractLoader();
-            if (loader != null) Configuration.OPENXR_LIBRARY_NAME.set(loader);
+            // A loader named on the command line (-Dorg.lwjgl.openxr.libname, as the Quest app does) wins.
+            if (System.getProperty("org.lwjgl.openxr.libname") == null && !AndroidXr.active()) {
+                String loader = extractLoader();
+                if (loader != null) Configuration.OPENXR_LIBRARY_NAME.set(loader);
+            }
             // LWJGL loads the Khronos loader when the XR class initializes, unless explicit init is configured.
             if (XR.getFunctionProvider() == null) XR.create();
+            if (AndroidXr.active()) AndroidXr.initLoader();
             loaderLoaded = true;
         } catch (UnsatisfiedLinkError | IllegalStateException | ExceptionInInitializerError | NoClassDefFoundError e) {
             throw new VrException("the OpenXR loader could not be loaded on this system (" + e + ")", e);
