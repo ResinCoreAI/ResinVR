@@ -52,6 +52,17 @@ public class VRState {
 
             ClientDataHolderVR dh = ClientDataHolderVR.getInstance();
             Minecraft instance = Minecraft.getInstance();
+            // Resin VR: a standalone headset (Meta Quest, running the game through the ResinCraft Launcher's
+            // Android app) only has OpenXR; -Dresinvr.provider=openxr|openvr|nullvr overrides the setting anywhere.
+            String forced = System.getProperty("resinvr.provider");
+            if (forced != null) {
+                try {
+                    dh.vrSettings.stereoProviderPluginID = VRSettings.VRProvider.valueOf(forced.toUpperCase(java.util.Locale.ROOT));
+                } catch (IllegalArgumentException ignored) {
+                }
+            } else if (System.getProperty("os.version", "").contains("Android")) {
+                dh.vrSettings.stereoProviderPluginID = VRSettings.VRProvider.OPENXR;
+            }
             switch (dh.vrSettings.stereoProviderPluginID) {
                 case OPENVR -> dh.vr = new MCOpenVR(instance, dh);
                 case OPENXR -> dh.vr = new MCOpenXR(instance, dh);
