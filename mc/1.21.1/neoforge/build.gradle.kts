@@ -50,6 +50,11 @@ dependencies {
 
     implementation("org.lwjgl:lwjgl-openxr:$lwjgl")
     jarJar("org.lwjgl:lwjgl-openxr:$lwjgl")
+
+    // Dev runs: plain (non-mod) libraries must be on NeoForge's legacy classpath to be visible to the game.
+    "additionalRuntimeClasspath"(project(":core"))
+    "additionalRuntimeClasspath"(project(":runtime-openxr"))
+    "additionalRuntimeClasspath"("org.lwjgl:lwjgl-openxr:$lwjgl")
 }
 
 tasks.processResources {

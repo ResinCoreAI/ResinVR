@@ -42,7 +42,11 @@ Jars land in `mc/<version>/<loader>/build/libs/`.
 
 ## Status
 
-Phase 1 in progress: core, OpenXR backend and the Fabric 1.21.1 layer.
+Phase 1: Minecraft 1.21 / 1.21.1 on Fabric (and Quilt) and NeoForge.
+Stereo rendering, head tracking, controller movement, turning, buttons and pointing, menus and the
+HUD as panels in the world. Tested with the desktop preview; not yet on a headset.
+
+![Desktop preview in a 1.21.1 world](docs/screenshots/fabric-1.21.1-2-turned.png)
 
 ## License
 

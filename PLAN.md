@@ -89,14 +89,26 @@ family differ only in small ways, handled with a comment preprocessor (`//? if >
 ### Phase 1 - core + first target (this milestone)
 - [x] Fresh repository, AGPL license, plan, single Gradle build.
 - [x] Core: math, play space, input mapping, config, session, desktop preview; unit tests.
-- [ ] OpenXR backend: instance, system, session with OpenGL binding, stage/local space,
+- [x] OpenXR backend: instance, system, session with OpenGL binding, stage/local space,
       per-eye swapchains, actions and suggested bindings (Khronos simple, Oculus Touch,
       Valve Index, HTC Vive, WMR), event loop, frame loop with projection layer.
-- [ ] Fabric 1.21.1 layer (era M5): stereo rendering, head tracking, eye projections, controller
+- [x] Fabric 1.21.1 layer (era M5): stereo rendering, head tracking, eye projections, controller
       movement/turning/buttons, controller aiming, lasers, GUI panel in 3D, mirror, status line.
-- [ ] Tested in a real 1.21.1 game with the desktop preview (no headset on the dev PC).
+- [x] Tested in a real 1.21.1 game with the desktop preview (no headset on the dev PC):
+      Fabric and NeoForge both pass the smoke test; screenshots in `docs/screenshots/`.
+      The OpenXR probe runs for real and reports `XR_ERROR_RUNTIME_UNAVAILABLE` on this PC.
 - [ ] Tested on a real headset (needs a PC with one).
-- [ ] NeoForge 1.21.1 layer on the same `common` (small: entrypoint + metadata).
+- [x] NeoForge 1.21.1 layer on the same `common` (entrypoint + metadata only).
+
+Known gaps after phase 1 (next up):
+- The session, swapchain and controller code paths only run with a headset; they follow the spec
+  but are untested on hardware. A SteamVR or Meta runtime on a PC with a headset is the next test.
+- Movement follows the head, not the controller; no room-scale walking yet.
+- Held items are not drawn in the hands; the controllers are simple boxes.
+- Fabulous graphics is switched to Fancy in VR; glowing outlines and post effects are skipped.
+- F7 is a fixed key; a rebindable key mapping needs each loader's key registration.
+- NeoForge dev runs (`runClient`) fail when the project path contains `!`
+  (`D:\!CodingD\...`); run them from a mapped drive (`subst`) or another folder.
 
 ### Phase 2 - widen the range of versions
 1. NeoForge and Forge for 1.21.1, Quilt check.

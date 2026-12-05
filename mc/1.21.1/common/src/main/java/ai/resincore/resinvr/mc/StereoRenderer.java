@@ -195,10 +195,11 @@ public final class StereoRenderer {
         if (menu) {
             Object screen = mc.screen != null ? mc.screen : mc.getOverlay();
             if (!panelAnchored || screen != anchoredScreen) {
-                // Menus stay where they opened, in front of the player at eye height.
-                Quat yaw = Quat.yaw(headYaw);
-                panelCenter = head.position.add(yaw.rotate(new Vec3(0, -0.1, -config.menuDistance)));
-                panelRotation = yaw;
+                // Menus open where the player looks (pitch limited to 30 degrees) and stay there.
+                double pitch = Math.max(Math.toRadians(-30), Math.min(Math.toRadians(30), head.orientation.pitch()));
+                Quat look = Quat.yaw(headYaw).mul(Quat.pitch(pitch));
+                panelCenter = head.position.add(look.rotate(new Vec3(0, 0, -config.menuDistance)));
+                panelRotation = look;
                 panelAnchored = true;
                 anchoredScreen = screen;
             }
