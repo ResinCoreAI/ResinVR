@@ -137,6 +137,35 @@ Known gaps after phase 1 (next up):
 ### Phase 5 - old community loaders
 Legacy Fabric and Ornithe (1.3 - 1.13.2), and pre-1.7.10 Forge if the toolchain allows it.
 
+### Standalone Meta Quest (after phase 2)
+The Resin Launcher Quest app (launcher branch `quest`) runs Java Minecraft on the headset itself.
+Its hand-over is `quest-handover.md` in the side-session notes. What it gives a VR mod, and what
+ResinVR must do to run there:
+
+- **Detect it:** `os.version` starts with `Android-`. The launcher passes `-Dresinvr.start=true`
+  and `-Dresinvr.provider=openxr`. ResinVR should honour `resinvr.provider` (only `openxr` exists
+  today) and never fall back to the desktop preview on Android.
+- **OpenXR loader:** the APK ships Khronos' `libopenxr_loader.so` and passes
+  `-Dorg.lwjgl.openxr.libname=<nativeDir>/libopenxr_loader.so`. `OpenXrProvider` must use that and
+  skip extracting its bundled desktop loader.
+- **Graphics:** the game's GL is MobileGlues (desktop GL translated to GLES 3) on an EGL context
+  current on the render thread. The runtime needs `XR_KHR_opengl_es_enable` with
+  `XrGraphicsBindingOpenGLESAndroidKHR`, and `XR_KHR_loader_init_android` /
+  `XrInstanceCreateInfoAndroidKHR` (JavaVM + activity). The swapchain images are GLES texture
+  names; whether MobileGlues accepts them as GL names is the biggest risk, test it first.
+- **Bindings:** upstream LWJGL has no GLES/Android OpenXR classes. Either write the few structs and
+  functions ourselves from the OpenXR spec with LWJGL's `Struct` and `JNI.callP*` helpers (preferred:
+  no extra dependency), or use a BSD-3 LWJGL fork that has them.
+- **Native handles:** the launcher's `libvloader.so` (its own code, `quest/src/main/cpp/vloader.c`)
+  returns the EGL display/context/config, the JavaVM and the activity, and attaches the thread.
+  Today it exports JNI symbols for the old fork's class name. ResinVR uses its own class
+  (`ai.resincore.resinvr.openxr.android.AndroidHandles`), so the launcher needs matching exports
+  added next to the old ones. That is a launcher change: ask the user first.
+- **Release files:** Quest builds must be named `*-quest.jar`. The launcher installs only those on
+  a Quest, and never installs them on a PC.
+- **Testing:** no emulator can run OpenXR and there is no headset here, so Quest support is checked
+  on a real Quest (a friend's Quest 2, per the launcher's `HOW TO TEST.md`).
+
 ## Testing
 
 - `./gradlew :core:test` runs the math, play space and input tests.
