@@ -208,9 +208,10 @@ public final class StereoRenderer {
             panelAnchored = false;
             anchoredScreen = null;
             Quat yaw = Quat.yaw(headYaw);
-            panelCenter = head.position.add(yaw.rotate(new Vec3(0, -0.55, -1.0)));
-            panelRotation = yaw.mul(Quat.pitch(Math.toRadians(35)));
-            panelWidth = 1.1;
+            panelCenter = head.position.add(yaw.rotate(new Vec3(0, -0.45, -0.9)));
+            // Tilt the top away so the panel faces the eyes above it (a negative pitch turns its face up).
+            panelRotation = yaw.mul(Quat.pitch(Math.toRadians(-28)));
+            panelWidth = 1.2;
         }
         panelHeight = panelWidth * aspect;
     }

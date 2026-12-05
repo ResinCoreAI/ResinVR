@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Puirkle
 plugins {
     id("net.fabricmc.fabric-loom-remap") version "1.19.7" apply false
+    id("net.neoforged.moddev") version "2.0.140" apply false
 }
 
 subprojects {

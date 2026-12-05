@@ -18,9 +18,20 @@ import org.lwjgl.openxr.XrSystemGetInfo;
 import org.lwjgl.openxr.XrSystemProperties;
 import org.lwjgl.system.MemoryStack;
 
+import org.lwjgl.Version;
+import org.lwjgl.system.Configuration;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 
 import static org.lwjgl.openxr.XR10.*;
 
@@ -83,11 +94,62 @@ public final class OpenXrProvider implements RuntimeProvider {
     private static synchronized void loadLoader() throws VrException {
         if (loaderLoaded) return;
         try {
-            XR.create();
+            String loader = extractLoader();
+            if (loader != null) Configuration.OPENXR_LIBRARY_NAME.set(loader);
+            // LWJGL loads the Khronos loader when the XR class initializes, unless explicit init is configured.
+            if (XR.getFunctionProvider() == null) XR.create();
             loaderLoaded = true;
-        } catch (UnsatisfiedLinkError | IllegalStateException e) {
-            throw new VrException("the OpenXR loader could not be loaded on this system (" + e.getMessage() + ")", e);
+        } catch (UnsatisfiedLinkError | IllegalStateException | ExceptionInInitializerError | NoClassDefFoundError e) {
+            throw new VrException("the OpenXR loader could not be loaded on this system (" + e + ")", e);
         }
+    }
+
+    /**
+     * Copies the bundled Khronos loader for this platform to a stable temp folder and returns its path,
+     * or null when none is bundled (LWJGL then looks for a system-wide loader).
+     */
+    private static String extractLoader() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
+        if (!arch.equals("amd64") && !arch.equals("x86_64")) return null;
+        String dir;
+        String file;
+        if (os.contains("win")) {
+            dir = "windows-x64";
+            file = "openxr-loader.dll";
+        } else if (os.contains("linux")) {
+            dir = "linux-x64";
+            file = "libopenxr_loader.so";
+        } else {
+            return null;
+        }
+        try (InputStream in = OpenXrProvider.class.getResourceAsStream("natives/" + dir + "/" + file)) {
+            if (in == null) return null;
+            byte[] bytes = readAll(in);
+            Path target = Paths.get(System.getProperty("java.io.tmpdir"), "resinvr-natives", Version.getVersion(), dir, file);
+            if (!Files.isRegularFile(target) || Files.size(target) != bytes.length) {
+                Files.createDirectories(target.getParent());
+                Path tmp = Files.createTempFile(target.getParent(), file, ".part");
+                Files.write(tmp, bytes);
+                try {
+                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (IOException e) {
+                    Files.deleteIfExists(tmp); // another game instance holds the file; its copy is identical
+                }
+            }
+            return target.toAbsolutePath().toString();
+        } catch (IOException e) {
+            Log.warn("Could not extract the OpenXR loader, trying the system one", e);
+            return null;
+        }
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[65536];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        return out.toByteArray();
     }
 
     private static boolean hasExtension(MemoryStack stack, String name) throws VrException {

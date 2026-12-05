@@ -25,3 +25,4 @@ fun target(mc: String, loader: String) {
 }
 
 target("1.21.1", "fabric")
+target("1.21.1", "neoforge")

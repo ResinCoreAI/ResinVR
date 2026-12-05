@@ -24,9 +24,6 @@ sourceSets.main {
 }
 
 loom {
-    mixin {
-        defaultRefmapName = "resinvr.refmap.json"
-    }
     runs {
         named("client") {
             ideConfigGenerated(false)
@@ -55,13 +52,9 @@ dependencies {
     implementation(project(":runtime-openxr"))
     include(project(":runtime-openxr"))
 
-    // OpenXR binding and the Khronos loader, matching the LWJGL version Minecraft ships.
+    // OpenXR binding, matching the LWJGL version Minecraft ships. The loader natives ship in runtime-openxr.
     implementation("org.lwjgl:lwjgl-openxr:$lwjgl")
     include("org.lwjgl:lwjgl-openxr:$lwjgl")
-    for (natives in listOf("natives-windows", "natives-linux")) {
-        runtimeOnly("org.lwjgl:lwjgl-openxr:$lwjgl:$natives")
-        include("org.lwjgl:lwjgl-openxr:$lwjgl:$natives")
-    }
 }
 
 tasks.processResources {
