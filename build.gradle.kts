@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Puirkle
+plugins {
+    id("net.fabricmc.fabric-loom-remap") version "1.19.7" apply false
+}
+
+subprojects {
+    group = providers.gradleProperty("maven_group").get()
+    version = providers.gradleProperty("mod_version").get()
+
+    repositories {
+        mavenCentral()
+    }
+
+    tasks.withType<JavaCompile>().configureEach {
+        options.encoding = "UTF-8"
+    }
+    tasks.withType<Jar>().configureEach {
+        from(rootProject.file("LICENSE")) { rename { "LICENSE_ResinVR" } }
+    }
+}
