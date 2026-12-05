@@ -43,15 +43,15 @@ public final class TestDriver {
         ticks++;
         switch (step) {
             case TITLE:
-                if (mc.screen instanceof TitleScreen && mc.getOverlay() == null && ticks > 60) {
+                if (McCompat.screen(mc) instanceof TitleScreen && McCompat.overlay(mc) == null && ticks > 60) {
                     shot("0-title");
-                    CreateWorldScreen.openFresh(mc, mc.screen);
+                    McCompat.openCreateWorld(mc);
                     next(Step.CREATE);
                 }
                 break;
             case CREATE:
-                if (mc.screen instanceof CreateWorldScreen && ticks > 20) {
-                    CreateWorldScreen screen = (CreateWorldScreen) mc.screen;
+                if (McCompat.screen(mc) instanceof CreateWorldScreen && ticks > 20) {
+                    CreateWorldScreen screen = (CreateWorldScreen) McCompat.screen(mc);
                     screen.getUiState().setName("ResinVR Test");
                     screen.getUiState().setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE);
                     ((CreateWorldScreenInvoker) screen).resinvr$onCreate();
@@ -59,7 +59,7 @@ public final class TestDriver {
                 }
                 break;
             case WORLD:
-                if (mc.player == null || mc.level == null || mc.screen != null) {
+                if (mc.player == null || mc.level == null || McCompat.screen(mc) != null) {
                     ticks = 0;
                 } else if (ticks > 200) {
                     report("in world");
@@ -78,7 +78,7 @@ public final class TestDriver {
                 }
                 break;
             case INVENTORY:
-                if (ticks == 1 && mc.player != null) mc.setScreen(new InventoryScreen(mc.player));
+                if (ticks == 1 && mc.player != null) McCompat.setScreen(mc, new InventoryScreen(mc.player));
                 if (ticks > 25) {
                     shot("3-inventory");
                     next(Step.QUIT);
@@ -127,6 +127,10 @@ public final class TestDriver {
         String name = "resinvr-" + pendingShot + ".png";
         pendingShot = null;
         Minecraft mc = Minecraft.getInstance();
-        Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), msg -> Log.info("Test screenshot: " + msg.getString()));
+        //#if MC >= 26.1
+        Screenshot.grab(mc.gameDirectory, name, McCompat.mainTarget(mc), 1, msg -> Log.info("Test screenshot: " + msg.getString()));
+        //#else
+        Screenshot.grab(mc.gameDirectory, name, McCompat.mainTarget(mc), msg -> Log.info("Test screenshot: " + msg.getString()));
+        //#endif
     }
 }

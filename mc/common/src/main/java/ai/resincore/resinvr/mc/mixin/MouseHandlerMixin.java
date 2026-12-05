@@ -22,7 +22,12 @@ public abstract class MouseHandlerMixin {
     @Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true)
     private void resinvr$turn(double movementTime, CallbackInfo ci) {
         ResinVrClient vr = ResinVrClient.get();
-        double dy = minecraft.options.invertYMouse().get() ? -accumulatedDY : accumulatedDY;
+        //#if MC >= 26.1
+        boolean invert = minecraft.options.invertMouseY().get();
+        //#else
+        boolean invert = minecraft.options.invertYMouse().get();
+        //#endif
+        double dy = invert ? -accumulatedDY : accumulatedDY;
         if (vr != null && vr.onMouseTurn(accumulatedDX, dy, minecraft.options.sensitivity().get())) ci.cancel();
     }
 }

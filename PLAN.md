@@ -36,7 +36,11 @@ runtime-openxr/    Java 8. OpenXR backend on LWJGL 3 (instance, session, swapcha
                    actions with bindings for common controllers). Depends on core only.
 mc/common/               Minecraft code shared by every modern version and loader, Mojang names,
                          no loader API: mixins for stereo rendering, camera, input, GUI in 3D.
-                         Version differences are `//#if MC >= 1.21.2` branches (see below).
+                         Version differences are `//#if MC >= 1.21.2` branches (see below);
+                         calls that merely moved live in McCompat. ResinVR's own drawing (GUI
+                         panel, controllers, laser, window mirror) is GlCompositor: plain
+                         OpenGL 3.2 core that saves and restores the GL state it touches, so it
+                         is the same on every version and renderer.
 mc/<version>/<loader>/   Thin layer: entrypoint, metadata, packaging. Its build runs the
                          preprocessor over mc/common for that version and loader.
 buildSrc/                The preprocessor and the `resinvr.mc` Gradle plugin.
@@ -87,7 +91,19 @@ rewrite), its renderer classes become `//#file`-gated siblings instead of long b
 | M5 | 1.20.5 - 1.21.1 | DeltaTracker, new vertex builder API, LWJGL 3.3.3 |
 | M6 | 1.21.2 - 1.21.4 | shader program and render target changes |
 | M7 | 1.21.5 - 1.21.11 | GpuDevice / RenderPass abstraction (Blaze3D rewrite) |
-| M8 | 26.1 and newer | unobfuscated Minecraft, newest renderer |
+| M8 | 26.1 and newer | unobfuscated Minecraft, Java 25, SDL3 window, renderpearl renderer (OpenGL or Vulkan), extract-then-render frames, reversed depth |
+
+M8 notes (from the decompiled 26.3):
+- The frame is set up first (`GameRenderer.update`: camera; `Minecraft.pick`; `GameRenderer.extract`:
+  culling and render states), then drawn (`GameRenderer.render`). ResinVR starts the VR frame before
+  `update`, puts the camera on the head there and culls with a view wide enough for both eyes; while
+  drawing, each eye moves the extracted camera state to its own pose and projection.
+- The main target is `GameRenderer.mainRenderTarget`; `Minecraft` shows it after `render`.
+- The level renderer empties its extracted entity lists after submitting them; they are kept until
+  the second eye.
+- Depth is reversed (cleared to 0, nearer is greater) and may be zero-to-one (`glClipControl`).
+- VR needs the OpenGL backend: with VR enabled, OpenGL is tried first; on Vulkan VR does not start
+  and says why. A Vulkan OpenXR path is future work.
 
 ### Loader coverage
 
@@ -133,6 +149,13 @@ Progress:
 - [x] Fabric and NeoForge 1.21.4 (era M6): smoke test passes on both.
 - [x] Quilt: the Fabric jar loads and passes the smoke test on Quilt Loader 0.30.2
       (`-Presinvr.quilt`; 1.21.1).
+- [x] Minecraft 26.3 (era M8, newest release) on Fabric: smoke test passes (stereo world, HUD
+      panel, controllers with depth against the world, laser, inventory panel).
+- [ ] NeoForge 26.3: layer builds (NeoForge 26.3.0.119, ModDevGradle 2.0.149), but the dev run stops
+      in FML before any mod code: it never registers Minecraft as a mod from the dev classpath, so
+      the Minecraft version is null. Next: try the built jar in a real NeoForge 26.3 install, or a
+      newer ModDevGradle/FML.
+- [ ] 1.21.5 - 1.21.11 (era M7) and 26.1/26.2.
 - [ ] Forge 1.21.1: layer written (ForgeGradle 7, MixinExtras nested); its first setup keeps timing
       out on Forge's Maven server, so it is not built or tested yet. `-Presinvr.noForge` skips it.
 - [ ] Widen each jar to its whole era (1.21.2/1.21.3 next to 1.21.4, 1.20.5/1.20.6 next to 1.21.1),

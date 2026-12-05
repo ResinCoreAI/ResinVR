@@ -7,7 +7,7 @@ import ai.resincore.resinvr.openxr.OpenXrProvider;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 
-/** Fabric (and Quilt) entrypoint. Everything else lives in the shared 1.21.1 code. */
+/** Fabric (and Quilt) entrypoint. Everything else lives in mc/common. */
 public final class ResinVrFabric implements ClientModInitializer {
     @Override
     public void onInitializeClient() {

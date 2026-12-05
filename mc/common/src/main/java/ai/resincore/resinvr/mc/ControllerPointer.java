@@ -8,8 +8,8 @@ import ai.resincore.resinvr.core.input.GameInput;
 import ai.resincore.resinvr.core.math.Pose;
 import ai.resincore.resinvr.core.math.Quat;
 import ai.resincore.resinvr.core.runtime.Hand;
-import ai.resincore.resinvr.mc.mixin.MouseHandlerInvoker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
@@ -20,7 +20,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * The right controller as a pointer: it picks blocks and entities in the world in place of the
@@ -48,14 +47,14 @@ public final class ControllerPointer {
 
     public ai.resincore.resinvr.core.math.Vec3 laserEnd() { return laserEnd; }
 
-    /** GameRenderer.pick: replaces the head's crosshair target with what the right controller points at. */
+    /** GameRenderer.pick (Minecraft.pick from 26.1 on): replaces the head's crosshair target with what the right controller points at. */
     public void pick(float partialTick) {
         laser = false;
-        if (!client.isVrFrame()) return;
+        if (!client.isActive() || !client.session().shouldRender()) return;
         Minecraft mc = Minecraft.getInstance();
         VrSession s = client.session();
         Entity entity = mc.getCameraEntity();
-        if (entity == null || mc.player == null || mc.level == null || mc.screen != null) return;
+        if (entity == null || mc.player == null || mc.level == null || McCompat.screen(mc) != null) return;
         if (!s.controller(Hand.RIGHT).active) return;
 
         Pose aim = s.aim(Hand.RIGHT);
@@ -96,7 +95,7 @@ public final class ControllerPointer {
     /** End of a VR frame: points the right controller at the GUI panel while a menu is open. */
     void updateMenuPointer(Minecraft mc) {
         menuHit = false;
-        boolean menu = mc.screen != null || mc.level == null;
+        boolean menu = McCompat.screen(mc) != null || mc.level == null;
         if (!menu) return;
         laser = false;
         VrSession s = client.session();
@@ -125,24 +124,23 @@ public final class ControllerPointer {
         menuY = vTop * mc.getWindow().getScreenHeight();
         // On a headset the controller is the mouse. The desktop preview keeps the real mouse.
         if (s.isHeadset()) {
-            ((MouseHandlerInvoker) mc.mouseHandler).resinvr$onMove(mc.getWindow().getWindow(), menuX, menuY);
+            McCompat.mouseMove(mc, menuX, menuY);
         }
     }
 
     /** Minecraft.tick while a menu is open: trigger = left click, grip = right click, menu button = back. */
     void handleMenuInput(GameInput in) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen == null) return;
-        long window = mc.getWindow().getWindow();
-        MouseHandlerInvoker mouse = (MouseHandlerInvoker) mc.mouseHandler;
+        Screen screen = McCompat.screen(mc);
+        if (screen == null) return;
         if (client.session().isHeadset() && menuHit) {
-            if (in.pressed.contains(Action.ATTACK)) mouse.resinvr$onPress(window, GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_PRESS, 0);
-            if (in.released.contains(Action.ATTACK)) mouse.resinvr$onPress(window, GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_RELEASE, 0);
-            if (in.pressed.contains(Action.USE)) mouse.resinvr$onPress(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT, GLFW.GLFW_PRESS, 0);
-            if (in.released.contains(Action.USE)) mouse.resinvr$onPress(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT, GLFW.GLFW_RELEASE, 0);
+            if (in.pressed.contains(Action.ATTACK)) McCompat.mouseButton(mc, false, true);
+            if (in.released.contains(Action.ATTACK)) McCompat.mouseButton(mc, false, false);
+            if (in.pressed.contains(Action.USE)) McCompat.mouseButton(mc, true, true);
+            if (in.released.contains(Action.USE)) McCompat.mouseButton(mc, true, false);
         }
-        if ((in.pressed.contains(Action.PAUSE) || in.pressed.contains(Action.INVENTORY)) && mc.screen.shouldCloseOnEsc()) {
-            mc.screen.onClose();
+        if ((in.pressed.contains(Action.PAUSE) || in.pressed.contains(Action.INVENTORY)) && screen.shouldCloseOnEsc()) {
+            screen.onClose();
         }
     }
 

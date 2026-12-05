@@ -37,7 +37,8 @@ The ResinCraft launcher passes `-Dresinvr.start=true|false` in VR mode; ResinVR 
 ./gradlew build
 ```
 
-Needs JDK 25 for Gradle (picked up from the daemon toolchain file) and JDK 21 for Minecraft 1.21.x.
+Needs JDK 25 for Gradle (picked up from the daemon toolchain file) and for Minecraft 26.x, and JDK 21 for
+Minecraft 1.21.x.
 Jars land in `mc/<version>/<loader>/build/libs/`, Quest copies (`*-quest.jar`) in `build/quest/`.
 
 - `-Presinvr.noForge` leaves out the Forge layers (their first setup downloads a lot from Forge's server).
@@ -46,12 +47,16 @@ Jars land in `mc/<version>/<loader>/build/libs/`, Quest copies (`*-quest.jar`) i
 
 ## Status
 
-Minecraft 1.21 / 1.21.1 and 1.21.4 on Fabric (and Quilt) and NeoForge; Meta Quest (standalone) through
-the Resin Launcher Quest app. Forge 1.21.1 is written but not built yet.
+Minecraft 1.21 / 1.21.1 and 1.21.4 on Fabric (and Quilt) and NeoForge, and 26.3 (the newest release) on
+Fabric; Meta Quest (standalone) through the Resin Launcher Quest app. NeoForge 26.3 builds but its dev
+run does not start yet; Forge 1.21.1 is written but not built yet. On 26.x VR needs the OpenGL renderer
+(chosen automatically when VR is on).
 Stereo rendering, head tracking, controller movement, turning, buttons and pointing, menus and the
 HUD as panels in the world. Tested with the desktop preview; not yet on a headset.
 
 ![Desktop preview in a 1.21.1 world](docs/screenshots/fabric-1.21.1-2-turned.png)
+
+![Desktop preview in a 26.3 world](docs/screenshots/fabric-26.3-1-world.png)
 
 ## License
 

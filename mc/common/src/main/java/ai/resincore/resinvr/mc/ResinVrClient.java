@@ -14,14 +14,17 @@ import ai.resincore.resinvr.core.runtime.FrameInfo;
 import ai.resincore.resinvr.core.runtime.Hand;
 import ai.resincore.resinvr.core.runtime.RuntimeProvider;
 import ai.resincore.resinvr.mc.mixin.KeyMappingAccessor;
-import ai.resincore.resinvr.mc.mixin.MinecraftAccessor;
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.GraphicsStatus;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+//#if MC < 26.1
+import net.minecraft.client.GraphicsStatus;
+//#endif
+//#if MC >= 26.1
+import ai.resincore.resinvr.mc.mixin.ClientInputAccessor;
+import net.minecraft.world.phys.Vec2;
+//#endif
 //#if MC >= 1.21.2
 import net.minecraft.client.player.ClientInput;
 //#else
@@ -30,14 +33,13 @@ import net.minecraft.client.player.Input;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Matrix4f;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
 import java.util.Set;
 
 /**
- * Glue between the version-independent {@link VrSession} and Minecraft 1.21.1.
+ * Glue between the version-independent {@link VrSession} and Minecraft.
  * Mixins call into this class; it owns the eye and GUI render targets and the frame order.
  */
 public final class ResinVrClient {
@@ -51,6 +53,8 @@ public final class ResinVrClient {
     private final TestDriver test = new TestDriver(this);
 
     private boolean startDecided;
+    private boolean frameStarted;
+    private boolean vsyncOff;
     private boolean f7Down;
     private long statusUntil;
     private GameInput input = GameInput.none();
@@ -72,7 +76,7 @@ public final class ResinVrClient {
         if (instance != null) return;
         instance = new ResinVrClient(configDir);
         for (RuntimeProvider p : providers) instance.session.addProvider(p);
-        Log.info("ResinVR loaded (Minecraft " + net.minecraft.SharedConstants.getCurrentVersion().getName() + "). F7 toggles VR.");
+        Log.info("ResinVR loaded (Minecraft " + McCompat.versionName() + "). F7 toggles VR.");
     }
 
     /** Null before init, for example in early mixin calls. */
@@ -106,6 +110,11 @@ public final class ResinVrClient {
     }
 
     public void start(boolean allowPreview) {
+        if (!McCompat.usesOpenGl(Minecraft.getInstance())) {
+            Log.info("VR needs the OpenGL renderer; set Graphics API to OpenGL in the video settings.");
+            statusUntil = System.currentTimeMillis() + 30_000;
+            return;
+        }
         if (session.start(allowPreview)) {
             onStarted();
         } else {
@@ -115,18 +124,18 @@ public final class ResinVrClient {
 
     private void onStarted() {
         Minecraft mc = Minecraft.getInstance();
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        //#if MC < 26.1
         savedRenderHand = true;
         mc.gameRenderer.setRenderHand(false);
-        mc.options.setCameraType(CameraType.FIRST_PERSON);
         if (mc.options.graphicsMode().get() == GraphicsStatus.FABULOUS) {
             // Fabulous' post-processing chain is sized to the window, not to the eyes.
             mc.options.graphicsMode().set(GraphicsStatus.FANCY);
             Log.info("Switched graphics from Fabulous to Fancy for VR");
         }
-        if (session.isHeadset()) {
-            // The headset paces frames; vsync to the monitor would halve the headset's frame rate.
-            mc.getWindow().updateVsync(false);
-        }
+        //#endif
+        // The headset paces frames; vsync to the monitor would halve the headset's frame rate.
+        setVsyncOff(mc, session.isHeadset());
         lastPlayer = null;
         statusUntil = System.currentTimeMillis() + 15_000;
     }
@@ -140,8 +149,11 @@ public final class ResinVrClient {
     private void onStopped() {
         Minecraft mc = Minecraft.getInstance();
         renderer.destroyTargets();
+        frameStarted = false;
+        //#if MC < 26.1
         mc.gameRenderer.setRenderHand(savedRenderHand);
-        mc.getWindow().updateVsync(mc.options.enableVsync().get());
+        //#endif
+        setVsyncOff(mc, false);
         statusUntil = System.currentTimeMillis() + 15_000;
     }
 
@@ -149,13 +161,29 @@ public final class ResinVrClient {
         if (session.isActive()) stop("game closing");
     }
 
+    /** True while vsync is held off for the headset; read by the window code. */
+    public boolean vsyncOff() { return vsyncOff; }
+
+    private void setVsyncOff(Minecraft mc, boolean off) {
+        vsyncOff = off;
+        //#if MC >= 26.1
+        ((ai.resincore.resinvr.mc.mixin.MinecraftAccessor) mc).resinvr$setWindowSurfaceNeedsReconfiguring(true);
+        //#else
+        mc.getWindow().updateVsync(!off && mc.options.enableVsync().get());
+        //#endif
+    }
+
     // ---------------------------------------------------------------- frame
 
-    /** GameRenderer.render, before anything is drawn. */
-    public void onRenderStart() {
+    /**
+     * Starts the VR frame: waits for the headset and puts the player's look on the head. Before
+     * GameRenderer.update from 26.1 on (the camera is set up there), else at the start of GameRenderer.render.
+     */
+    public void beginVrFrame() {
+        if (frameStarted) return;
         Minecraft mc = Minecraft.getInstance();
         // Wait for the first resource load: from 1.21.2 on, shaders only exist once it is done.
-        if (!startDecided && mc.getOverlay() == null) decideStart();
+        if (!startDecided && McCompat.overlay(mc) == null) decideStart();
         test.onFrame();
         if (!session.isActive()) return;
         FrameInfo frame = session.beginFrame(MinecraftAngles.coreYaw(mc.player != null ? mc.player.getYRot() : 0));
@@ -163,8 +191,15 @@ public final class ResinVrClient {
             onStopped();
             return;
         }
+        frameStarted = true;
         syncPlayerRotation(mc);
-        renderer.beginFrame(frame.shouldRender);
+    }
+
+    /** GameRenderer.render, before anything is drawn (from 26.1 on: just before the first clear). */
+    public void onRenderStart() {
+        beginVrFrame();
+        if (!frameStarted) return;
+        renderer.beginFrame(session.shouldRender());
     }
 
     /** Keeps the player's look angles on the head, and turns the room when the game turns the player (teleports). */
@@ -198,6 +233,7 @@ public final class ResinVrClient {
     /** GameRenderer.render, after the GUI was drawn. */
     public void onRenderEnd() {
         renderer.endFrame();
+        frameStarted = false;
         test.afterFrame();
     }
 
@@ -205,11 +241,30 @@ public final class ResinVrClient {
     public Matrix4f eyeProjection(float far) {
         int eye = renderer.currentEye();
         if (eye < 0) return null;
-        Fov f = session.eyeFov(eye);
-        float near = 0.05f;
-        return new Matrix4f().setFrustum(
-                (float) (near * f.tanLeft()), (float) (near * f.tanRight()),
-                (float) (near * f.tanDown()), (float) (near * f.tanUp()), near, far);
+        return McCompat.eyeProjection(session.eyeFov(eye), far);
+    }
+
+    /** From 26.1 on: the head pose for the camera while a VR frame is being set up, else null. */
+    public Pose cameraHeadPose() {
+        return frameStarted && session.shouldRender() ? session.head() : null;
+    }
+
+    /**
+     * From 26.1 on: a projection for culling that holds both eyes' views (with some margin), in the
+     * normal depth convention vanilla uses for culling.
+     */
+    public Matrix4f cullingProjection(float far, boolean zeroToOne) {
+        if (!frameStarted || !session.shouldRender()) return null;
+        double l = 0, r = 0, d = 0, u = 0;
+        for (int i = 0; i < session.eyeCount(); i++) {
+            Fov f = session.eyeFov(i);
+            l = Math.min(l, f.tanLeft());
+            r = Math.max(r, f.tanRight());
+            d = Math.min(d, f.tanDown());
+            u = Math.max(u, f.tanUp());
+        }
+        double m = 1.2 * McCompat.NEAR;
+        return new Matrix4f().setFrustum((float) (l * m), (float) (r * m), (float) (d * m), (float) (u * m), McCompat.NEAR, far, zeroToOne);
     }
 
     /** World-relative pose of the eye being drawn, or of the head outside eye drawing; null when not in VR. */
@@ -225,8 +280,8 @@ public final class ResinVrClient {
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
         test.onTick();
-        boolean f7 = InputConstants.isKeyDown(mc.getWindow().getWindow(), GLFW.GLFW_KEY_F7);
-        if (f7 && !f7Down && mc.screen == null) {
+        boolean f7 = McCompat.isF7Down(mc);
+        if (f7 && !f7Down && McCompat.screen(mc) == null) {
             if (session.isActive()) stop("F7 pressed");
             else start(true);
         }
@@ -237,7 +292,7 @@ public final class ResinVrClient {
             return;
         }
         input = session.pollInput();
-        if (mc.screen != null) {
+        if (McCompat.screen(mc) != null) {
             // Menus: the right trigger clicks where the laser points.
             pointer.handleMenuInput(input);
             releaseKeys(input.released);
@@ -276,7 +331,7 @@ public final class ResinVrClient {
     private static void scrollHotbar(Minecraft mc, int step) {
         if (mc.player == null) return;
         // The game sends the new slot to the server on its next tick.
-        mc.player.getInventory().selected = Math.floorMod(mc.player.getInventory().selected + step, 9);
+        McCompat.setSelectedSlot(mc, Math.floorMod(McCompat.selectedSlot(mc) + step, 9));
     }
 
     private static void click(KeyMapping key) {
@@ -303,7 +358,25 @@ public final class ResinVrClient {
         }
     }
 
-    //#if MC >= 1.21.2
+    //#if MC >= 26.1
+    /** KeyboardInput.tick: adds the left stick to the keyboard's movement (the player scales it for sneaking). */
+    public void applyMovement(ClientInput in) {
+        if (!session.isActive() || !input.hasMovement()) return;
+        ClientInputAccessor acc = (ClientInputAccessor) in;
+        Vec2 move = acc.resinvr$getMoveVector();
+        float left = Mth.clamp(move.x - input.strafe, -1, 1); // x is positive to the left
+        float forward = Mth.clamp(move.y + input.forward, -1, 1);
+        float length = Mth.sqrt(left * left + forward * forward);
+        if (length > 1) {
+            left /= length;
+            forward /= length;
+        }
+        acc.resinvr$setMoveVector(new Vec2(left, forward));
+        net.minecraft.world.entity.player.Input k = in.keyPresses;
+        in.keyPresses = new net.minecraft.world.entity.player.Input(k.forward() || input.forward > 0.5f,
+                k.backward() || input.forward < -0.5f, k.left(), k.right(), k.jump(), k.shift(), k.sprint());
+    }
+    //#elif MC >= 1.21.2
     /** KeyboardInput.tick: adds the left stick to the keyboard's movement (the player scales it for sneaking). */
     public void applyMovement(ClientInput in) {
         if (!session.isActive() || !input.hasMovement()) return;
@@ -349,9 +422,5 @@ public final class ResinVrClient {
             return session.isActive() ? "ResinVR " + session.status() : "ResinVR: " + session.status() + " F7: desktop VR preview.";
         }
         return null;
-    }
-
-    static void setMainTarget(RenderTarget target) {
-        ((MinecraftAccessor) Minecraft.getInstance()).resinvr$setMainRenderTarget(target);
     }
 }

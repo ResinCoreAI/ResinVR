@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Puirkle
+package ai.resincore.resinvr.mc;
+
+import ai.resincore.resinvr.core.math.Fov;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
+//#if MC >= 26.1
+import ai.resincore.resinvr.mc.mixin.GameRendererAccessor;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.backend.opengl.GlTexture;
+import net.minecraft.client.input.MouseButtonInfo;
+//#else
+import ai.resincore.resinvr.mc.mixin.MinecraftAccessor;
+//#endif
+import ai.resincore.resinvr.mc.mixin.MouseHandlerInvoker;
+
+/**
+ * Every Minecraft call whose name or shape changed between the supported versions, in one place.
+ * The rest of the shared code calls these instead of Minecraft directly.
+ */
+public final class McCompat {
+    private McCompat() {}
+
+    public static final float NEAR = 0.05f;
+
+    public static Screen screen(Minecraft mc) {
+        //#if MC >= 26.1
+        return mc.gui.screen();
+        //#else
+        return mc.screen;
+        //#endif
+    }
+
+    public static void setScreen(Minecraft mc, Screen screen) {
+        //#if MC >= 26.1
+        mc.gui.setScreen(screen);
+        //#else
+        mc.setScreen(screen);
+        //#endif
+    }
+
+    /** The loading overlay (resource reload), or null. */
+    public static Object overlay(Minecraft mc) {
+        //#if MC >= 26.1
+        return mc.gui.overlay();
+        //#else
+        return mc.getOverlay();
+        //#endif
+    }
+
+    public static long windowHandle(Minecraft mc) {
+        //#if MC >= 26.1
+        return mc.getWindow().handle();
+        //#else
+        return mc.getWindow().getWindow();
+        //#endif
+    }
+
+    public static boolean isF7Down(Minecraft mc) {
+        //#if MC >= 26.1
+        return InputConstants.isKeyDown(InputConstants.KEY_F7);
+        //#else
+        return InputConstants.isKeyDown(mc.getWindow().getWindow(), InputConstants.KEY_F7);
+        //#endif
+    }
+
+    public static String versionName() {
+        //#if MC >= 26.1
+        return net.minecraft.SharedConstants.getCurrentVersion().name();
+        //#else
+        return net.minecraft.SharedConstants.getCurrentVersion().getName();
+        //#endif
+    }
+
+    /** Opens the create-world screen (automated test only). */
+    public static void openCreateWorld(Minecraft mc) {
+        Screen back = screen(mc);
+        //#if MC >= 26.1
+        CreateWorldScreen.openFresh(mc, () -> setScreen(mc, back));
+        //#else
+        CreateWorldScreen.openFresh(mc, back);
+        //#endif
+    }
+
+    public static int selectedSlot(Minecraft mc) {
+        //#if MC >= 26.1
+        return mc.player.getInventory().getSelectedSlot();
+        //#else
+        return mc.player.getInventory().selected;
+        //#endif
+    }
+
+    public static void setSelectedSlot(Minecraft mc, int slot) {
+        //#if MC >= 26.1
+        mc.player.getInventory().setSelectedSlot(slot);
+        //#else
+        mc.player.getInventory().selected = slot;
+        //#endif
+    }
+
+    // ---------------------------------------------------------------- mouse
+
+    public static void mouseMove(Minecraft mc, double x, double y) {
+        //#if MC >= 26.1
+        ((MouseHandlerInvoker) mc.mouseHandler).resinvr$onMove(windowHandle(mc), x, y, 0, 0);
+        //#else
+        ((MouseHandlerInvoker) mc.mouseHandler).resinvr$onMove(windowHandle(mc), x, y);
+        //#endif
+    }
+
+    /** Left (or right) mouse button press or release over the current screen. */
+    public static void mouseButton(Minecraft mc, boolean right, boolean press) {
+        int button = right ? InputConstants.MOUSE_BUTTON_RIGHT : InputConstants.MOUSE_BUTTON_LEFT;
+        int action = press ? InputConstants.PRESS : InputConstants.RELEASE;
+        //#if MC >= 26.1
+        ((MouseHandlerInvoker) mc.mouseHandler).resinvr$onButton(windowHandle(mc), new MouseButtonInfo(button, 0), action);
+        //#else
+        ((MouseHandlerInvoker) mc.mouseHandler).resinvr$onPress(windowHandle(mc), button, action, 0);
+        //#endif
+    }
+
+    // ---------------------------------------------------------------- render targets
+
+    /** The render target vanilla draws the frame into. */
+    public static RenderTarget mainTarget(Minecraft mc) {
+        //#if MC >= 26.1
+        return mc.gameRenderer.mainRenderTarget();
+        //#else
+        return mc.getMainRenderTarget();
+        //#endif
+    }
+
+    /** Swaps the main render target, so vanilla code draws into an eye or the GUI panel. */
+    public static void setMainTarget(Minecraft mc, RenderTarget target) {
+        //#if MC >= 26.1
+        ((GameRendererAccessor) mc.gameRenderer).resinvr$setMainRenderTarget(target);
+        //#else
+        ((MinecraftAccessor) mc).resinvr$setMainRenderTarget(target);
+        //#endif
+    }
+
+    public static RenderTarget newTarget(String name, int w, int h) {
+        //#if MC >= 26.1
+        return new TextureTarget(name, w, h, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+        //#elif MC >= 1.21.2
+        return new TextureTarget(w, h, true);
+        //#else
+        return new TextureTarget(w, h, true, Minecraft.ON_OSX);
+        //#endif
+    }
+
+    public static void resize(RenderTarget t, int w, int h) {
+        //#if MC >= 1.21.2
+        t.resize(w, h);
+        //#else
+        t.resize(w, h, Minecraft.ON_OSX);
+        //#endif
+    }
+
+    /** True when the game draws with OpenGL, which ResinVR needs (26.x can also use Vulkan). */
+    public static boolean usesOpenGl(Minecraft mc) {
+        //#if MC >= 26.1
+        return mainTarget(mc).getColorTexture() instanceof GlTexture;
+        //#else
+        return true;
+        //#endif
+    }
+
+    /** GL texture name of the target's color, 0 when there is none. */
+    public static int colorTexture(RenderTarget t) {
+        //#if MC >= 26.1
+        return t.getColorTexture() instanceof GlTexture ? ((GlTexture) t.getColorTexture()).glId() : 0;
+        //#else
+        return t.getColorTextureId();
+        //#endif
+    }
+
+    /** GL texture name of the target's depth, 0 when there is none. */
+    public static int depthTexture(RenderTarget t) {
+        //#if MC >= 26.1
+        return t.getDepthTexture() instanceof GlTexture ? ((GlTexture) t.getDepthTexture()).glId() : 0;
+        //#else
+        return t.getDepthTextureId();
+        //#endif
+    }
+
+    // ---------------------------------------------------------------- projection and depth
+
+    public static float depthFar(Minecraft mc) {
+        //#if MC >= 26.1
+        return mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.depthFar;
+        //#else
+        return mc.gameRenderer.getDepthFar();
+        //#endif
+    }
+
+    /** Depth the frame is cleared to: far away. */
+    public static double clearDepth() {
+        //#if MC >= 26.1
+        return 0.0; // reversed depth
+        //#else
+        return 1.0;
+        //#endif
+    }
+
+    /** The GL depth test that lets nearer things through, for the version's depth convention. */
+    public static int depthFunc() {
+        //#if MC >= 26.1
+        return GL11.GL_GEQUAL;
+        //#else
+        return GL11.GL_LEQUAL;
+        //#endif
+    }
+
+    /** An eye's projection in the version's depth convention. */
+    public static Matrix4f eyeProjection(Fov f, float far) {
+        //#if MC >= 26.1
+        // Reversed depth, like Projection.getMatrix: the near and far planes trade places. The frustum
+        // edges are given at the first plane, here the far one.
+        boolean zeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
+        return new Matrix4f().setFrustum(
+                (float) (far * f.tanLeft()), (float) (far * f.tanRight()),
+                (float) (far * f.tanDown()), (float) (far * f.tanUp()), far, NEAR, zeroToOne);
+        //#else
+        return new Matrix4f().setFrustum(
+                (float) (NEAR * f.tanLeft()), (float) (NEAR * f.tanRight()),
+                (float) (NEAR * f.tanDown()), (float) (NEAR * f.tanUp()), NEAR, far);
+        //#endif
+    }
+}
