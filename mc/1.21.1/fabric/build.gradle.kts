@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Puirkle
 plugins {
+    // mc/common, preprocessed for this version and loader (see buildSrc).
+    id("resinvr.mc")
     id("net.fabricmc.fabric-loom-remap")
 }
 
@@ -17,12 +19,6 @@ tasks.withType<JavaCompile>().configureEach {
     options.release = 21
 }
 
-// The Minecraft code shared by every loader of this version.
-sourceSets.main {
-    java.srcDir("../common/src/main/java")
-    resources.srcDir("../common/src/main/resources")
-}
-
 loom {
     runs {
         named("client") {
@@ -31,12 +27,23 @@ loom {
             // Pass -Presinvr.args="-Dresinvr.preview=true ..." to try things without editing this file.
             providers.gradleProperty("resinvr.args").orNull?.split(" ")?.filter { it.isNotBlank() }?.forEach { vmArg(it) }
         }
-        named("server") { ideConfigGenerated(false) }
+        named("server") {
+            ideConfigGenerated(false)
+            runDir = "run-server"
+        }
+        configureEach {
+            if (providers.gradleProperty("resinvr.quilt").isPresent) {
+                // Quilt reads its own names for Loom's development settings.
+                property("loader.development", "true")
+                property("loader.remapClasspathFile", rootProject.file(".gradle/loom-cache/projects/${project.name}/remapClasspath.txt").path)
+            }
+        }
     }
 }
 
 repositories {
     maven("https://maven.parchmentmc.org") { name = "ParchmentMC" }
+    maven("https://maven.quiltmc.org/repository/release/") { name = "Quilt" }
 }
 
 dependencies {
@@ -45,7 +52,17 @@ dependencies {
         officialMojangMappings()
         parchment("org.parchmentmc.data:parchment-$mc:2024.11.17@zip")
     })
-    modImplementation("net.fabricmc:fabric-loader:0.16.14")
+    // -Presinvr.quilt runs the same mod on Quilt's loader instead (the Fabric jar is the Quilt jar).
+    if (providers.gradleProperty("resinvr.quilt").isPresent) {
+        modImplementation("org.quiltmc:quilt-loader:0.30.2")
+        // Loom sets up only Fabric's loader libraries; these are Quilt's (from its quilt_installer.json).
+        listOf("net.fabricmc:sponge-mixin:0.17.4+mixin.0.8.7", "org.quiltmc:quilt-json5:1.0.4+final",
+            "org.ow2.asm:asm:9.10.1", "org.ow2.asm:asm-analysis:9.10.1", "org.ow2.asm:asm-commons:9.10.1",
+            "org.ow2.asm:asm-tree:9.10.1", "org.ow2.asm:asm-util:9.10.1", "org.quiltmc:quilt-config:1.3.3",
+            "io.github.llamalad7:mixinextras-fabric:0.5.5").forEach { implementation(it) }
+    } else {
+        modImplementation("net.fabricmc:fabric-loader:0.16.14")
+    }
 
     implementation(project(":core"))
     include(project(":core"))

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Puirkle
 plugins {
+    // mc/common, preprocessed for this version and loader (see buildSrc).
+    id("resinvr.mc")
     id("net.neoforged.moddev")
 }
 
@@ -15,11 +17,6 @@ java {
 
 tasks.withType<JavaCompile>().configureEach {
     options.release = 21
-}
-
-sourceSets.main {
-    java.srcDir("../common/src/main/java")
-    resources.srcDir("../common/src/main/resources")
 }
 
 neoForge {

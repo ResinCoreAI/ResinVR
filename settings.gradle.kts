@@ -4,6 +4,7 @@ pluginManagement {
     repositories {
         maven("https://maven.fabricmc.net/") { name = "Fabric" }
         maven("https://maven.neoforged.net/releases/") { name = "NeoForged" }
+        maven("https://maven.minecraftforge.net/") { name = "Forge" }
         maven("https://maven.parchmentmc.org") { name = "ParchmentMC" }
         gradlePluginPortal()
         mavenCentral()
@@ -16,9 +17,12 @@ rootProject.name = "resinvr"
 include("core")
 include("runtime-openxr")
 
-// One folder per Minecraft version: common/ holds the shared Mojang-mapped code,
-// each loader folder is a thin layer around it.
+// mc/common holds the Minecraft code shared by every version and loader (Mojang names), with
+// //#if lines for the differences. Each mc/<version>/<loader> folder is a thin layer around it.
+// -Presinvr.noForge skips the Forge layers (their first setup downloads a lot from Forge's slow server).
+val noForge = providers.gradleProperty("resinvr.noForge").isPresent
 fun target(mc: String, loader: String) {
+    if (noForge && loader == "forge") return
     val name = "mc-$mc-$loader"
     include(name)
     project(":$name").projectDir = file("mc/$mc/$loader")
@@ -26,3 +30,6 @@ fun target(mc: String, loader: String) {
 
 target("1.21.1", "fabric")
 target("1.21.1", "neoforge")
+target("1.21.1", "forge")
+target("1.21.4", "fabric")
+target("1.21.4", "neoforge")

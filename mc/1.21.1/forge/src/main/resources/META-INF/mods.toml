@@ -1,0 +1,28 @@
+modLoader = "javafml"
+loaderVersion = "[52,)"
+license = "AGPL-3.0-only"
+issueTrackerURL = "https://github.com/ResinCoreAI/ResinVR/issues"
+
+[[mods]]
+modId = "resinvr"
+version = "${version}"
+displayName = "ResinVR"
+authors = "Puirkle"
+logoFile = "assets/resinvr/icon.png"
+description = '''
+Play Minecraft in virtual reality with any OpenXR headset. Client side; install it on the server too for the full feature set.
+'''
+
+[[dependencies.resinvr]]
+modId = "forge"
+mandatory = true
+versionRange = "[52,53)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.resinvr]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.21,1.21.2)"
+ordering = "NONE"
+side = "BOTH"
