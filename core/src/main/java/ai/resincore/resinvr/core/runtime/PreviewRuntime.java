@@ -72,8 +72,11 @@ public final class PreviewRuntime implements VrRuntime {
     private static ControllerState hand(Vec3 headPos, Quat body, Vec3 offset, Vec3 target) {
         Vec3 pos = headPos.add(body.rotate(offset));
         Quat rot = Quat.lookAlong(target.sub(pos), Vec3.UP);
-        Pose pose = new Pose(pos, rot);
-        return new ControllerState(true, pose, pose, 0, 0, 0, 0, false, false, false, false);
+        Pose aim = new Pose(pos, rot);
+        // A held controller's grip axis stands up from the pointing direction, so the forearm
+        // (which leaves the fist along grip +Y) points where the controller aims.
+        Pose grip = new Pose(pos, rot.mul(Quat.pitch(Math.PI / 2)).normalize());
+        return new ControllerState(true, aim, grip, 0, 0, 0, 0, false, false, false, false);
     }
 
     @Override public void submitEye(int eye, int framebuffer, int width, int height) {}

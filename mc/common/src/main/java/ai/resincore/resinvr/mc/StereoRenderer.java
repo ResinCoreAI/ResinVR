@@ -289,8 +289,9 @@ public final class StereoRenderer {
             Pose local = new Pose(grip.position.sub(eyeOffset), grip.orientation);
             if (skin != null) {
                 // Base layer first, then the slightly larger sleeve layer around it.
-                arm(SkinArm.faces(hand, skin.slim(), false, local, 1));
-                arm(SkinArm.faces(hand, skin.slim(), true, local, 1));
+                Pose armFrame = SkinArm.armFrame(local);
+                arm(SkinArm.faces(hand, skin.slim(), false, armFrame, 1));
+                arm(SkinArm.faces(hand, skin.slim(), true, armFrame, 1));
             } else {
                 int color = hand == Hand.LEFT ? 0xFF3D7BD9 : 0xFFE0802A;
                 cube(local.position, local.orientation, 0.025, 0.02, 0.07, color);

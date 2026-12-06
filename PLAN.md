@@ -152,7 +152,8 @@ Known gaps after phase 1 (next up):
 - The session, swapchain and controller code paths only run with a headset; they follow the spec
   but are untested on hardware. A SteamVR or Meta runtime on a PC with a headset is the next test.
 - Movement follows the head, not the controller; no room-scale walking yet.
-- Held items are not drawn in the hands yet (the skin arms are; see the feature set).
+- Item-specific grips (bows, maps, crossbows) and use animations are not done yet; every item
+  uses its model's ordinary in-hand look (see the feature set).
 - Fabulous graphics is switched to Fancy in VR; glowing outlines and post effects are skipped.
 - F7 is a fixed key; a rebindable key mapping needs each loader's key registration.
 - NeoForge dev runs (`runClient`) fail when the project path contains `!`
@@ -206,8 +207,17 @@ Body and hands
       the game side only fetches the skin texture (`McCompat.playerSkin`) and draws it.
 - [ ] Reverse hands for left-handed players (main hand on the left controller).
 - [ ] Arms turn see-through while sneaking, so they don't block the view of edges.
-- [ ] Held items in the hand that holds them: main hand and offhand, swapped for left-handed
-      players. Item-specific grips (sword, pickaxe, bow, shield, map, trident).
+- [x] Held items in the hand that holds them: main hand and offhand (following the player's main
+      arm setting). Minecraft places an item in a character's hand in the arm's model space, and
+      each item model's "third person" display settings are made for that space; `core/body/HeldItem`
+      maps that space onto the drawn arm, so tools, blocks, flat items and special models (shield)
+      all sit in the fist as their models expect. Items are drawn by the game's own item renderer
+      in place of the first-person hands, with the eye's projection and depth against the world.
+- [ ] Item-specific grips and animations: bow and crossbow aiming, maps held up to read, trident
+      and spyglass, eating and drinking, swing and block-break animations.
+- [ ] Tune the wrist angle on a headset. The arm frame comes from the grip pose: the forearm
+      leaves the fist along grip +Y and held tools point along grip -Z. The desktop preview's grip
+      is its aim pose turned up 90 degrees, so the arm points where the laser points.
 - [ ] Optional full-body look: an estimated torso and legs from head and hand poses
       (inverse kinematics), mirror-correct in third person and in the mirror view.
 

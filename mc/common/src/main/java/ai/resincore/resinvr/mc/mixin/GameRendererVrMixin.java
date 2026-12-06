@@ -3,6 +3,7 @@
 //#file MC >= 26.1
 package ai.resincore.resinvr.mc.mixin;
 
+import ai.resincore.resinvr.mc.HandItems;
 import ai.resincore.resinvr.mc.ResinVrClient;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -11,6 +12,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 //#if MC < 26.3
@@ -132,8 +134,9 @@ public abstract class GameRendererVrMixin {
     //#endif
 
     /**
-     * Vanilla clears the depth before drawing the hand over the world. The hand is not drawn in VR,
-     * and the controllers need the world's depth later, so the clear is skipped.
+     * Vanilla clears the depth before drawing the hand over the world. In VR the held items stand in
+     * the world at the controllers, and the arms are drawn later against the world's depth, so the
+     * clear is skipped.
      */
     //#if MC >= 26.3
     @WrapOperation(method = "render3dHud", at = @At(value = "INVOKE",
@@ -146,12 +149,74 @@ public abstract class GameRendererVrMixin {
         if (vr == null || !vr.isVrFrame()) original.call(encoder, texture, depth);
     }
 
-    /** The first-person hand follows the head, not the controller; hidden in VR for now. */
-    @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
-    private void resinvr$noHand(CallbackInfo ci) {
+    /** The hand has its own projection made for the window; in VR the held items use the eye's, like the world. */
+    //#if MC >= 26.3
+    @WrapOperation(method = "render3dHud", at = @At(value = "INVOKE",
+    //#else
+    @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
+    //#endif
+            target = "Lnet/minecraft/client/renderer/ProjectionMatrixBuffer;getBuffer(Lnet/minecraft/client/renderer/Projection;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;"))
+    private com.mojang.renderpearl.api.buffers.GpuBufferSlice resinvr$handProjection(
+            net.minecraft.client.renderer.ProjectionMatrixBuffer self, net.minecraft.client.renderer.Projection projection,
+            Operation<com.mojang.renderpearl.api.buffers.GpuBufferSlice> original) {
         ResinVrClient vr = ResinVrClient.get();
-        if (vr != null && vr.isVrFrame()) ci.cancel();
+        org.joml.Matrix4f m = vr == null ? null : vr.eyeProjection(ai.resincore.resinvr.mc.McCompat.depthFar(Minecraft.getInstance()));
+        return m != null ? self.getBuffer(m) : original.call(self, projection);
     }
+
+    /** Vanilla's first-person hands follow the head; in VR the held items are drawn at the controllers instead. */
+    //#if MC >= 26.3
+    @WrapOperation(method = "renderItemInHand", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;submitHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lnet/minecraft/client/renderer/state/level/FirstPersonHandsAndItemsRenderState;)V"))
+    private void resinvr$handItems(net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer self, float partialTicks, PoseStack pose,
+                                   net.minecraft.client.renderer.SubmitNodeCollector out,
+                                   net.minecraft.client.renderer.state.level.PlayerRenderState player,
+                                   net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState hands,
+                                   Operation<Void> original) {
+        ResinVrClient vr = ResinVrClient.get();
+        if (vr != null && vr.isVrFrame()) {
+            Minecraft mc = Minecraft.getInstance();
+            HandItems.render(pose, out, mc.getEntityRenderDispatcher().getPackedLightCoords(mc.player, 1.0F));
+        } else {
+            original.call(self, partialTicks, pose, out, player, hands);
+        }
+    }
+    //#else
+    @WrapOperation(method = "renderItemInHand", at = @At(value = "INVOKE",
+            //#if MC >= 26.2
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;submitHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/player/LocalPlayer;I)V"))
+            //#else
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/player/LocalPlayer;I)V"))
+            //#endif
+    private void resinvr$handItems(net.minecraft.client.renderer.ItemInHandRenderer self, float partialTicks, PoseStack pose,
+                                   net.minecraft.client.renderer.SubmitNodeCollector out, net.minecraft.client.player.LocalPlayer player,
+                                   int light, Operation<Void> original) {
+        ResinVrClient vr = ResinVrClient.get();
+        //#if MC >= 26.2
+        if (vr != null && vr.isVrFrame()) HandItems.render(pose, out, light);
+        else original.call(self, partialTicks, pose, out, player, light);
+        //#else
+        if (vr != null && vr.isVrFrame()) {
+            HandItems.render(pose, out, light);
+            // Vanilla draws what was submitted only after the hand pass has undone the view; draw it now.
+            featureRenderDispatcher.renderAllFeatures();
+            renderBuffers.bufferSource().endBatch();
+        } else {
+            original.call(self, partialTicks, pose, out, player, light);
+        }
+        //#endif
+    }
+
+    //#if MC < 26.2
+    @org.spongepowered.asm.mixin.Shadow
+    @org.spongepowered.asm.mixin.Final
+    private net.minecraft.client.renderer.feature.FeatureRenderDispatcher featureRenderDispatcher;
+
+    @org.spongepowered.asm.mixin.Shadow
+    @org.spongepowered.asm.mixin.Final
+    private net.minecraft.client.renderer.RenderBuffers renderBuffers;
+    //#endif
+    //#endif
 
     /** View bobbing and hurt shake move the camera without the head moving; both cause motion sickness in VR. */
     @Inject(method = "bobView", at = @At("HEAD"), cancellable = true)

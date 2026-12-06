@@ -60,7 +60,6 @@ public final class ResinVrClient {
     private GameInput input = GameInput.none();
     private Player lastPlayer;
     private float lastSetYRot;
-    private boolean savedRenderHand = true;
 
     private ResinVrClient(Path configDir) {
         Log.setSink(new Log.Sink() {
@@ -125,10 +124,6 @@ public final class ResinVrClient {
     private void onStarted() {
         Minecraft mc = Minecraft.getInstance();
         mc.options.setCameraType(CameraType.FIRST_PERSON);
-        //#if MC < 1.21.6
-        savedRenderHand = true;
-        mc.gameRenderer.setRenderHand(false);
-        //#endif
         // Fabulous / improved transparency draws through a post-processing chain sized to the window, not the eyes.
         //#if MC >= 1.21.11
         if (mc.options.improvedTransparency().get()) {
@@ -157,9 +152,6 @@ public final class ResinVrClient {
         Minecraft mc = Minecraft.getInstance();
         renderer.destroyTargets();
         frameStarted = false;
-        //#if MC < 1.21.6
-        mc.gameRenderer.setRenderHand(savedRenderHand);
-        //#endif
         setVsyncOff(mc, false);
         statusUntil = System.currentTimeMillis() + 15_000;
     }

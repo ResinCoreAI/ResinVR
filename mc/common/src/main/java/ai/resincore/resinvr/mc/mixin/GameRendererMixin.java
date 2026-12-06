@@ -3,6 +3,7 @@
 //#file MC < 26.1
 package ai.resincore.resinvr.mc.mixin;
 
+import ai.resincore.resinvr.mc.HandItems;
 import ai.resincore.resinvr.mc.ResinVrClient;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -123,8 +124,9 @@ public abstract class GameRendererMixin {
 
     //#if MC >= 1.21.5
     /**
-     * Vanilla clears the depth before drawing the hand over the world. The hand is not drawn in VR,
-     * and the controllers need the world's depth later, so the clear is skipped.
+     * Vanilla clears the depth before drawing the hand over the world. In VR the held items stand in
+     * the world at the controllers, and the arms are drawn later against the world's depth, so the
+     * clear is skipped.
      */
     @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
             target = "Lcom/mojang/blaze3d/systems/CommandEncoder;clearDepthTexture(Lcom/mojang/blaze3d/textures/GpuTexture;D)V"))
@@ -135,12 +137,102 @@ public abstract class GameRendererMixin {
     }
     //#endif
 
-    //#if MC >= 1.21.6
-    /** The first-person hand follows the head, not the controller; hidden in VR for now. */
-    @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
-    private void resinvr$noHand(CallbackInfo ci) {
+    //#if MC < 1.21.5
+    /**
+     * Vanilla clears the depth before drawing the hand over the world. In VR the held items stand in
+     * the world at the controllers, and the arms are drawn later against the world's depth, so the
+     * clear is skipped.
+     */
+    //#if MC >= 1.21.2
+    @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(I)V"))
+    private void resinvr$keepWorldDepth(int mask, Operation<Void> original) {
         ResinVrClient vr = ResinVrClient.get();
-        if (vr != null && vr.isVrFrame()) ci.cancel();
+        if (vr == null || !vr.isVrFrame()) original.call(mask);
+    }
+    //#else
+    @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(IZ)V"))
+    private void resinvr$keepWorldDepth(int mask, boolean checkError, Operation<Void> original) {
+        ResinVrClient vr = ResinVrClient.get();
+        if (vr == null || !vr.isVrFrame()) original.call(mask, checkError);
+    }
+    //#endif
+
+    /** Vanilla draws the hand with the window's viewport still set; in VR the hand pass fills the eye. */
+    @Inject(method = "renderItemInHand", at = @At("HEAD"))
+    private void resinvr$eyeViewport(CallbackInfo ci) {
+        ResinVrClient vr = ResinVrClient.get();
+        if (vr == null || !vr.isVrFrame()) return;
+        org.lwjgl.opengl.GL11.glGetIntegerv(org.lwjgl.opengl.GL11.GL_VIEWPORT, resinvr$viewport);
+        ai.resincore.resinvr.mc.McCompat.bindWrite(ai.resincore.resinvr.mc.McCompat.mainTarget(Minecraft.getInstance()));
+        resinvr$viewportSaved = true;
+    }
+
+    @Inject(method = "renderItemInHand", at = @At("RETURN"))
+    private void resinvr$windowViewport(CallbackInfo ci) {
+        if (!resinvr$viewportSaved) return;
+        resinvr$viewportSaved = false;
+        com.mojang.blaze3d.systems.RenderSystem.viewport(resinvr$viewport[0], resinvr$viewport[1], resinvr$viewport[2], resinvr$viewport[3]);
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private final int[] resinvr$viewport = new int[4];
+    @org.spongepowered.asm.mixin.Unique
+    private boolean resinvr$viewportSaved;
+    //#endif
+
+    //#if MC >= 1.21.6
+    @Shadow
+    @org.spongepowered.asm.mixin.Final
+    private net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer levelProjectionMatrixBuffer;
+
+    /** The hand has its own projection made for the window; in VR the held items use the eye's, like the world. */
+    @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/CachedPerspectiveProjectionMatrixBuffer;getBuffer(IIF)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"))
+    private com.mojang.blaze3d.buffers.GpuBufferSlice resinvr$handProjection(
+            net.minecraft.client.renderer.CachedPerspectiveProjectionMatrixBuffer self, int width, int height, float fov,
+            Operation<com.mojang.blaze3d.buffers.GpuBufferSlice> original) {
+        ResinVrClient vr = ResinVrClient.get();
+        Matrix4f m = vr == null ? null : vr.eyeProjection(getDepthFar());
+        return m != null ? levelProjectionMatrixBuffer.getBuffer(m) : original.call(self, width, height, fov);
+    }
+    //#endif
+
+    /** Vanilla's first-person hands follow the head; in VR the held items are drawn at the controllers instead. */
+    //#if MC >= 1.21.9
+    @WrapOperation(method = "renderItemInHand", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/player/LocalPlayer;I)V"))
+    private void resinvr$handItems(net.minecraft.client.renderer.ItemInHandRenderer self, float partialTicks, PoseStack pose,
+                                   net.minecraft.client.renderer.SubmitNodeCollector out, net.minecraft.client.player.LocalPlayer player,
+                                   int light, Operation<Void> original) {
+        ResinVrClient vr = ResinVrClient.get();
+        if (vr != null && vr.isVrFrame()) {
+            HandItems.render(pose, out, light);
+            // Vanilla draws what was submitted only after the hand pass has undone the view; draw it now.
+            featureRenderDispatcher.renderAllFeatures();
+            renderBuffers.bufferSource().endBatch();
+        } else {
+            original.call(self, partialTicks, pose, out, player, light);
+        }
+    }
+
+    @Shadow
+    @org.spongepowered.asm.mixin.Final
+    private net.minecraft.client.renderer.feature.FeatureRenderDispatcher featureRenderDispatcher;
+
+    @Shadow
+    @org.spongepowered.asm.mixin.Final
+    private net.minecraft.client.renderer.RenderBuffers renderBuffers;
+    //#else
+    @WrapOperation(method = "renderItemInHand", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/player/LocalPlayer;I)V"))
+    private void resinvr$handItems(net.minecraft.client.renderer.ItemInHandRenderer self, float partialTicks, PoseStack pose,
+                                   net.minecraft.client.renderer.MultiBufferSource.BufferSource out, net.minecraft.client.player.LocalPlayer player,
+                                   int light, Operation<Void> original) {
+        ResinVrClient vr = ResinVrClient.get();
+        if (vr != null && vr.isVrFrame()) HandItems.render(self, pose, out, light);
+        else original.call(self, partialTicks, pose, out, player, light);
     }
     //#endif
 

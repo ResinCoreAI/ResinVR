@@ -14,3 +14,4 @@ MC < 26.3 | com.mojang.renderpearl.api.device.GpuBackend | com.mojang.blaze3d.sy
 MC < 26.3 | com.mojang.renderpearl.api.textures.GpuTexture | com.mojang.blaze3d.textures.GpuTexture
 MC < 26.3 | com.mojang.renderpearl.backend.opengl.GlBackend | com.mojang.blaze3d.opengl.GlBackend
 MC < 26.3 | com.mojang.renderpearl.backend.opengl.GlTexture | com.mojang.blaze3d.opengl.GlTexture
+MC < 26.3 | com.mojang.renderpearl.api.buffers.GpuBufferSlice | com.mojang.blaze3d.buffers.GpuBufferSlice

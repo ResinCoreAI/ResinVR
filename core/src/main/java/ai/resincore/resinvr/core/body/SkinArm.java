@@ -3,6 +3,7 @@
 package ai.resincore.resinvr.core.body;
 
 import ai.resincore.resinvr.core.math.Pose;
+import ai.resincore.resinvr.core.math.Quat;
 import ai.resincore.resinvr.core.math.Vec3;
 import ai.resincore.resinvr.core.runtime.Hand;
 
@@ -17,9 +18,9 @@ import java.util.List;
  * (3 for slim skins), 4 deep and 12 long, unwrapped as top, bottom, then right side, front, left
  * side and back. A second, slightly larger box carries the sleeve layer.
  *
- * <p>In the grip frame (OpenXR: +X right, +Y up, -Z out of the fist) the arm points along -Z, so
- * the hand end sits at the fist and the shoulder end runs back toward the elbow. The skin's front
- * faces up, as when an arm hanging at the side is raised to point forward.
+ * <p>Shapes are built in an arm frame (see {@link #armFrame}): the arm points along -Z, so the hand
+ * end sits at the fist and the shoulder end runs back along +Z toward the elbow. The skin's front
+ * faces +Y, as when an arm hanging at the side is raised to point forward.
  */
 public final class SkinArm {
     private SkinArm() {}
@@ -49,6 +50,15 @@ public final class SkinArm {
             this.v = new float[] {v0, v0, v1, v1};
             this.shade = shade;
         }
+    }
+
+    /**
+     * The arm frame for a controller's grip pose. In OpenXR's grip pose -Z runs through the closed
+     * fist from the little finger to the thumb, the way a held tool points, and the forearm leaves
+     * the fist toward +Y. So the arm runs back along grip +Y and its front skin faces grip -Z.
+     */
+    public static Pose armFrame(Pose grip) {
+        return new Pose(grip.position, grip.orientation.mul(Quat.pitch(-Math.PI / 2)).normalize());
     }
 
     /** Skin pixel where an arm's box starts, {@code {u, v}}: base layer or sleeve layer. */

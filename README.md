@@ -55,11 +55,13 @@ NeoForge's loader). Forge 1.21.1 is written but not built yet. Meta Quest (stand
 Resin Launcher Quest app. On 26.x VR needs the OpenGL renderer (chosen automatically when VR is on).
 Stereo rendering, head tracking, controller movement, turning, buttons and pointing, menus and the
 HUD as panels in the world, and first-person arms in the player's own skin (wide or slim, with sleeves)
-that follow the controllers. Tested with the desktop preview; not yet on a headset.
+that follow the controllers, holding the items in the main hand and offhand. Tested with the desktop preview; not yet on a headset.
 
 ![Desktop preview in a 1.21.1 world](docs/screenshots/fabric-1.21.1-2-turned.png)
 
 ![Skin arms at the controllers in a 1.21.8 world](docs/screenshots/fabric-1.21.8-2-arms.png)
+
+![A sword in the main hand and a shield in the offhand in a 1.21.4 world](docs/screenshots/fabric-1.21.4-held-items.png)
 
 ![Desktop preview in a 1.21.8 world with the inventory open](docs/screenshots/fabric-1.21.8-3-inventory.png)
 

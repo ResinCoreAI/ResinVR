@@ -7,6 +7,9 @@ import ai.resincore.resinvr.core.VrSession;
 import ai.resincore.resinvr.core.math.Pose;
 import ai.resincore.resinvr.mc.mixin.CreateWorldScreenInvoker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -61,6 +64,10 @@ public final class TestDriver {
             case WORLD:
                 if (mc.player == null || mc.level == null || McCompat.screen(mc) != null) {
                     ticks = 0;
+                } else if (ticks == 100) {
+                    // Something to see in each hand: a tool on the right, a special model on the left.
+                    mc.player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+                    mc.player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD));
                 } else if (ticks > 200) {
                     report("in world");
                     shot("1-world");
