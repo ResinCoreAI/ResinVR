@@ -5,6 +5,10 @@ package ai.resincore.resinvr.mc;
 import ai.resincore.resinvr.core.Log;
 import ai.resincore.resinvr.core.VrSession;
 import ai.resincore.resinvr.core.math.Pose;
+import ai.resincore.resinvr.core.runtime.PreviewRuntime;
+import ai.resincore.resinvr.core.runtime.VrRuntime;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.server.level.ServerPlayer;
 import ai.resincore.resinvr.mc.mixin.CreateWorldScreenInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
@@ -22,7 +26,7 @@ import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
  * then quits. Screenshots go to the game's screenshots folder as resinvr-*.png.
  */
 public final class TestDriver {
-    private enum Step { TITLE, CREATE, WORLD, TURN, INVENTORY, QUIT, DONE }
+    private enum Step { TITLE, CREATE, WORLD, TURN, SHIELD, INVENTORY, QUIT, DONE }
 
     private final ResinVrClient client;
     private final boolean enabled = Boolean.getBoolean("resinvr.test.autoplay");
@@ -68,6 +72,15 @@ public final class TestDriver {
                     // Something to see in each hand: a tool on the right, a special model on the left.
                     mc.player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
                     mc.player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD));
+                    // The server must agree, or it refuses to raise the shield.
+                    IntegratedServer server = mc.getSingleplayerServer();
+                    java.util.UUID id = mc.player.getUUID();
+                    if (server != null) server.execute(() -> {
+                        ServerPlayer p = server.getPlayerList().getPlayer(id);
+                        if (p == null) return;
+                        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+                        p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD));
+                    });
                 } else if (ticks > 200) {
                     report("in world");
                     shot("1-world");
@@ -81,6 +94,24 @@ public final class TestDriver {
                 } else if (ticks > 45) {
                     report("after turning");
                     shot("2-turned");
+                    next(Step.SHIELD);
+                }
+                break;
+            case SHIELD:
+                // Hold the shield up: the gesture should block with no button, and stop when lowered.
+                if (mc.player == null) {
+                    next(Step.INVENTORY);
+                } else if (ticks == 1) {
+                    Log.info("Test shield resting: using=" + mc.player.isUsingItem() + " blocking=" + mc.player.isBlocking());
+                    poseHand(PreviewRuntime.TestPose.RAISED);
+                } else if (ticks == 25) {
+                    Log.info("Test shield raised: using=" + mc.player.isUsingItem() + " blocking=" + mc.player.isBlocking());
+                    shot("4-shield");
+                } else if (ticks == 30) {
+                    poseHand(PreviewRuntime.TestPose.LOWERED);
+                } else if (ticks == 40) {
+                    Log.info("Test shield lowered: using=" + mc.player.isUsingItem() + " blocking=" + mc.player.isBlocking());
+                    poseHand(null);
                     next(Step.INVENTORY);
                 }
                 break;
@@ -101,6 +132,14 @@ public final class TestDriver {
             default:
                 break;
         }
+    }
+
+    /** Holds the simulated shield hand in a pose; null lets it go. */
+    private void poseHand(PreviewRuntime.TestPose pose) {
+        Minecraft mc = Minecraft.getInstance();
+        VrRuntime runtime = client.isActive() ? client.session().runtime() : null;
+        if (!(runtime instanceof PreviewRuntime) || mc.player == null) return;
+        ((PreviewRuntime) runtime).poseHand(pose == null ? null : ResinVrClient.controllerFor(mc.player, InteractionHand.OFF_HAND), pose);
     }
 
     private void next(Step s) {

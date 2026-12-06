@@ -224,6 +224,13 @@ Body and hands
 Interaction (room scale)
 - [ ] Swing to hit: hand speed and the hand's path decide entity hits and block breaking.
       Swing mining in survival only (creative keeps the trigger), as an option.
+- [x] Block with a shield by holding it up, with no button (`core/body/ShieldGesture`): the shield
+      hand in front of the body, at chest height or above, with the shield's face turned forward.
+      Separate raise and lower limits keep it from flickering. The shield is raised through its own
+      hand, so the gesture never uses the other hand's item (a block, food), works with the shield
+      in either hand, and leaves the controller's use button as it was. `shieldGesture=false` turns
+      it off. Limits to tune on a headset.
+- [ ] Shield haptics: a short pulse when the shield comes up and a firm one when it stops a hit.
 - [ ] Two-handed bow: draw by pulling the string hand back from the bow hand, aim along the arrow.
 - [ ] Eat and drink by bringing food to the mouth. Use items by touching them to blocks
       (buttons, levers, doors, note blocks).
@@ -252,6 +259,8 @@ Menus and tools
 Multiplayer (needs ResinVR on the server too, phase 4)
 - [ ] Other players see VR players' head, hands, held items and skin arms.
 - [ ] Hand-based reach, bow and trident aim, and swing hits checked by the server.
+- [ ] Shields block from the way the shield faces, not the way the head looks (vanilla servers
+      use the look direction).
 
 ### Phase 3 - legacy Forge (1.7.10 - 1.12.2)
 - Minecraft uses LWJGL 2 there, which shares package names with LWJGL 3, so the OpenXR binding is

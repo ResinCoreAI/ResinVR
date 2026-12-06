@@ -29,6 +29,8 @@ public final class VrConfig {
     public double worldScale = 1.0;
     public Mirror mirror = Mirror.LEFT_EYE;
     public Hands hands = Hands.ARMS;
+    /** Block with a shield by holding it up in front, with no button. */
+    public boolean shieldGesture = true;
     /** Distance of menus in front of the player, meters. */
     public double menuDistance = 1.6;
 
@@ -51,6 +53,7 @@ public final class VrConfig {
                 c.menuDistance = num(p, "menuDistance", c.menuDistance, 0.5, 5);
                 c.mirror = choice(p, "mirror", Mirror.class, c.mirror);
                 c.hands = choice(p, "hands", Hands.class, c.hands);
+                c.shieldGesture = bool(p, "shieldGesture", c.shieldGesture);
             } catch (IOException | RuntimeException e) {
                 Log.warn("Could not read " + file + ", using defaults", e);
             }
@@ -73,6 +76,7 @@ public final class VrConfig {
         p.setProperty("menuDistance", Double.toString(menuDistance));
         p.setProperty("mirror", mirror.name().toLowerCase(Locale.ROOT));
         p.setProperty("hands", hands.name().toLowerCase(Locale.ROOT));
+        p.setProperty("shieldGesture", Boolean.toString(shieldGesture));
         try {
             Files.createDirectories(file.getParent());
             try (OutputStream out = Files.newOutputStream(file)) {

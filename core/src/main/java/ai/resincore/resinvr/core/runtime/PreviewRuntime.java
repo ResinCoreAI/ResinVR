@@ -24,6 +24,11 @@ public final class PreviewRuntime implements VrRuntime {
     private double yaw;
     private double pitch;
     private boolean running;
+    /** Poses the automated test run can hold a simulated hand in. */
+    public enum TestPose { RAISED, LOWERED }
+
+    private volatile Hand posedHand;
+    private volatile TestPose testPose;
 
     /** @param reason why there is no real headset; shown next to the preview */
     public PreviewRuntime(String reason) {
@@ -37,6 +42,15 @@ public final class PreviewRuntime implements VrRuntime {
     @Override public boolean isHeadset() { return false; }
 
     @Override public void start() { running = true; }
+
+    /**
+     * Holds one simulated hand in a test pose with the fist pointing ahead: up in front of the
+     * chest as when blocking with a shield, or down at the hip. A null hand ends it.
+     */
+    public void poseHand(Hand hand, TestPose pose) {
+        testPose = pose;
+        posedHand = hand;
+    }
 
     @Override public int eyeWidth() { return 864; }
 
@@ -66,7 +80,19 @@ public final class PreviewRuntime implements VrRuntime {
         Vec3 target = head.transformPoint(new Vec3(0, 0, -3));
         ControllerState left = hand(headPos, body, new Vec3(-0.22, -0.42, -0.30), target);
         ControllerState right = hand(headPos, body, new Vec3(0.22, -0.42, -0.30), target);
+        Hand posed = posedHand;
+        TestPose pose = testPose;
+        if (posed == Hand.LEFT) left = posed(left, headPos, body, -1, pose);
+        if (posed == Hand.RIGHT) right = posed(right, headPos, body, 1, pose);
         return new FrameInfo(running, head, eyes, left, right);
+    }
+
+    /** A test pose: the fist points ahead and a little down, the forearm hangs below it. */
+    private static ControllerState posed(ControllerState hand, Vec3 headPos, Quat body, int side, TestPose pose) {
+        Vec3 offset = pose == TestPose.RAISED ? new Vec3(0.10 * side, -0.30, -0.38) : new Vec3(0.22 * side, -0.75, -0.12);
+        Vec3 pos = headPos.add(body.rotate(offset));
+        Quat rot = body.mul(Quat.pitch(Math.toRadians(-20))).mul(Quat.axisAngle(new Vec3(0, 0, 1), Math.PI)).normalize();
+        return new ControllerState(true, new Pose(pos, hand.aim.orientation), new Pose(pos, rot), 0, 0, 0, 0, false, false, false, false);
     }
 
     private static ControllerState hand(Vec3 headPos, Quat body, Vec3 offset, Vec3 target) {

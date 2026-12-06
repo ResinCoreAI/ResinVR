@@ -4,6 +4,7 @@ package ai.resincore.resinvr.mc;
 
 import ai.resincore.resinvr.core.Log;
 import ai.resincore.resinvr.core.VrSession;
+import ai.resincore.resinvr.core.body.ShieldGesture;
 import ai.resincore.resinvr.core.config.VrConfig;
 import ai.resincore.resinvr.core.input.Action;
 import ai.resincore.resinvr.core.input.GameInput;
@@ -30,8 +31,17 @@ import net.minecraft.client.player.ClientInput;
 //#else
 import net.minecraft.client.player.Input;
 //#endif
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+//#if MC >= 1.21.2
+import net.minecraft.world.item.ItemUseAnimation;
+//#else
+import net.minecraft.world.item.UseAnim;
+//#endif
 import org.joml.Matrix4f;
 import org.slf4j.Logger;
 
@@ -58,6 +68,11 @@ public final class ResinVrClient {
     private boolean f7Down;
     private long statusUntil;
     private GameInput input = GameInput.none();
+    private final ShieldGesture shieldGesture = new ShieldGesture();
+    /** The use key is held down for a shield raised by the gesture. */
+    private boolean shieldHoldsUse;
+    /** Ticks to wait before trying again to raise a shield the game did not raise. */
+    private int shieldRetry;
     private Player lastPlayer;
     private float lastSetYRot;
 
@@ -288,6 +303,7 @@ public final class ResinVrClient {
 
         if (!session.isActive()) {
             input = GameInput.none();
+            dropShield(mc);
             return;
         }
         input = session.pollInput();
@@ -295,9 +311,83 @@ public final class ResinVrClient {
             // Menus: the right trigger clicks where the laser points.
             pointer.handleMenuInput(input);
             releaseKeys(input.released);
+            dropShield(mc);
             return;
         }
         applyKeys(mc);
+        applyShieldGesture(mc);
+    }
+
+    /**
+     * Blocks while a held shield is up in front of the player (see {@link ShieldGesture}). The shield
+     * is raised through its own hand, so raising it never uses the other hand's item (placing a
+     * block, eating); the use key is then held down because the game stops using an item as soon
+     * as the use key is up. The controller's use button keeps working as before.
+     */
+    private void applyShieldGesture(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        InteractionHand hand = player == null || !config.shieldGesture ? null : shieldHand(player);
+        Hand side = hand == null ? null : controllerFor(player, hand);
+        if (side == null || !session.controller(side).active) {
+            shieldGesture.reset();
+            dropShield(mc);
+            return;
+        }
+        if (!shieldGesture.update(session.head(), session.grip(side), 1)) {
+            dropShield(mc);
+            return;
+        }
+        if (!player.isUsingItem() && mc.gameMode != null) {
+            if (shieldRetry > 0) {
+                shieldRetry--;
+            } else if (!onCooldown(player, player.getItemInHand(hand))) {
+                mc.gameMode.useItem(player, hand);
+                shieldRetry = 4;
+            }
+        }
+        if (player.isUsingItem() && player.getUsedItemHand() == hand) {
+            mc.options.keyUse.setDown(true);
+            shieldHoldsUse = true;
+        } else {
+            dropShield(mc);
+        }
+    }
+
+    /** Lets go of the use key if the shield gesture held it, unless the use button is down. */
+    private void dropShield(Minecraft mc) {
+        shieldRetry = 0;
+        if (!shieldHoldsUse) return;
+        shieldHoldsUse = false;
+        if (!input.held.contains(Action.USE)) mc.options.keyUse.setDown(false);
+    }
+
+    /** The hand holding something that blocks, the main hand first; null if neither does. */
+    private static InteractionHand shieldHand(LocalPlayer player) {
+        if (blocks(player.getMainHandItem())) return InteractionHand.MAIN_HAND;
+        if (blocks(player.getOffhandItem())) return InteractionHand.OFF_HAND;
+        return null;
+    }
+
+    private static boolean blocks(ItemStack stack) {
+        //#if MC >= 1.21.2
+        return !stack.isEmpty() && stack.getUseAnimation() == ItemUseAnimation.BLOCK;
+        //#else
+        return !stack.isEmpty() && stack.getUseAnimation() == UseAnim.BLOCK;
+        //#endif
+    }
+
+    private static boolean onCooldown(LocalPlayer player, ItemStack stack) {
+        //#if MC >= 1.21.2
+        return player.getCooldowns().isOnCooldown(stack);
+        //#else
+        return player.getCooldowns().isOnCooldown(stack.getItem());
+        //#endif
+    }
+
+    /** The controller whose drawn hand holds a game hand's item: the main hand is on the player's main arm. */
+    static Hand controllerFor(Player player, InteractionHand hand) {
+        HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+        return arm == HumanoidArm.RIGHT ? Hand.RIGHT : Hand.LEFT;
     }
 
     private void applyKeys(Minecraft mc) {
