@@ -178,17 +178,37 @@ public final class McCompat {
 
     /** True when the game draws with OpenGL, which ResinVR needs (26.x can also use Vulkan). */
     public static boolean usesOpenGl(Minecraft mc) {
-        //#if MC >= 1.21.5
-        return mainTarget(mc).getColorTexture() instanceof GlTexture;
+        // Only 26.2 and later can draw with something else (Vulkan); before that it is always OpenGL.
+        //#if MC >= 26.2
+        return glId(mainTarget(mc).getColorTexture()) != 0;
         //#else
         return true;
         //#endif
     }
 
+    //#if MC >= 1.21.5
+    /**
+     * GL name of a game texture, 0 when it is not an OpenGL texture. Looks inside wrappers that
+     * hold the real texture, such as the usage checks NeoForge puts around textures in its
+     * development runs.
+     */
+    static int glId(Object texture) {
+        for (int i = 0; i < 4 && texture != null; i++) {
+            if (texture instanceof GlTexture) return ((GlTexture) texture).glId();
+            try {
+                texture = texture.getClass().getMethod("getRealTexture").invoke(texture);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return 0;
+            }
+        }
+        return 0;
+    }
+    //#endif
+
     /** GL texture name of the target's color, 0 when there is none. */
     public static int colorTexture(RenderTarget t) {
         //#if MC >= 1.21.5
-        return t.getColorTexture() instanceof GlTexture ? ((GlTexture) t.getColorTexture()).glId() : 0;
+        return glId(t.getColorTexture());
         //#else
         return t.getColorTextureId();
         //#endif
@@ -197,7 +217,7 @@ public final class McCompat {
     /** GL texture name of the target's depth, 0 when there is none. */
     public static int depthTexture(RenderTarget t) {
         //#if MC >= 1.21.5
-        return t.getDepthTexture() instanceof GlTexture ? ((GlTexture) t.getDepthTexture()).glId() : 0;
+        return glId(t.getDepthTexture());
         //#else
         return t.getDepthTextureId();
         //#endif
@@ -244,7 +264,7 @@ public final class McCompat {
             //#endif
             var texture = mc.getTextureManager().getTexture(location);
             //#if MC >= 1.21.5
-            int id = texture.getTexture() instanceof GlTexture gl ? gl.glId() : 0;
+            int id = glId(texture.getTexture());
             //#else
             int id = texture.getId();
             //#endif

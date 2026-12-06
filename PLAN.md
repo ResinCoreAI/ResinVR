@@ -157,7 +157,12 @@ Known gaps after phase 1 (next up):
 - Fabulous graphics is switched to Fancy in VR; glowing outlines and post effects are skipped.
 - F7 is a fixed key; a rebindable key mapping needs each loader's key registration.
 - NeoForge dev runs (`runClient`) fail when the project path contains `!`
-  (`D:\!CodingD\...`); run them from a mapped drive (`subst`) or another folder.
+  (`D:\!CodingD\...`). A `subst` drive no longer helps (Gradle resolves it back to the real
+  path); run them from a git worktree in a folder without `!`, with muted `run/options.txt` copied in.
+- NeoForge development runs wrap the game's textures in usage checks (`ValidationGpuTexture`);
+  ResinVR looks inside such wrappers for the GL texture (`McCompat.glId`). 2026-12-06: the comfort
+  pass, held items, shield gesture and haptics pass the smoke test on NeoForge 1.21.1, 1.21.4,
+  1.21.5, 1.21.8, 1.21.10 and 1.21.11, and on Fabric 1.21.1 to 26.3.
 
 ### Phase 2 - widen the range of versions
 Progress:

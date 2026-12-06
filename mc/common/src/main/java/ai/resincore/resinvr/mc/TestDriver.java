@@ -50,7 +50,9 @@ public final class TestDriver {
         ticks++;
         switch (step) {
             case TITLE:
-                if (McCompat.screen(mc) instanceof TitleScreen && McCompat.overlay(mc) == null && ticks > 60) {
+                // Wait for VR to start too (some loaders start it a tick later), but not forever.
+                if (McCompat.screen(mc) instanceof TitleScreen && McCompat.overlay(mc) == null && ticks > 60
+                        && (client.isActive() || ticks > 400)) {
                     Log.info("Test title screen: frame limit " + framerateLimit(mc) + ", pause on lost focus "
                             + mc.options.pauseOnLostFocus + ", distortion " + mc.options.screenEffectScale().get());
                     shot("0-title");
