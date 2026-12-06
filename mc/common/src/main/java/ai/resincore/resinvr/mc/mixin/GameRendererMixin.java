@@ -20,6 +20,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -67,7 +68,16 @@ public abstract class GameRendererMixin {
         if (vr == null || !vr.isVrFrame()) original.call(self);
     }
 
-    //#if MC >= 1.21.2
+    //#if MC == 1.21.5
+    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/PostChain;process(Lcom/mojang/blaze3d/pipeline/RenderTarget;Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Ljava/util/function/Consumer;)V"))
+    private void resinvr$postEffect(PostChain self, com.mojang.blaze3d.pipeline.RenderTarget target,
+                                    com.mojang.blaze3d.resource.GraphicsResourceAllocator allocator,
+                                    java.util.function.Consumer<com.mojang.blaze3d.systems.RenderPass> uniforms, Operation<Void> original) {
+        ResinVrClient vr = ResinVrClient.get();
+        if (vr == null || !vr.isVrFrame()) original.call(self, target, allocator, uniforms);
+    }
+    //#elif MC >= 1.21.2
     @WrapOperation(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/PostChain;process(Lcom/mojang/blaze3d/pipeline/RenderTarget;Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;)V"))
     private void resinvr$postEffect(PostChain self, com.mojang.blaze3d.pipeline.RenderTarget target,
@@ -85,8 +95,22 @@ public abstract class GameRendererMixin {
     //#endif
 
     /** Status line (preview notice, "no headset found", ...) on top of every HUD and menu. */
+    //#if MC >= 1.21.6
+    // From 1.21.6 the GUI is collected first and drawn later; the toasts are the last thing collected.
+    @ModifyArg(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/components/toasts/ToastManager;render(Lnet/minecraft/client/gui/GuiGraphics;)V"))
+    private GuiGraphics resinvr$status(GuiGraphics graphics) {
+        drawStatus(graphics);
+        return graphics;
+    }
+    //#else
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;flush()V"))
     private void resinvr$status(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci, @Local GuiGraphics graphics) {
+        drawStatus(graphics);
+    }
+    //#endif
+
+    private static void drawStatus(GuiGraphics graphics) {
         ResinVrClient vr = ResinVrClient.get();
         String line = vr == null ? null : vr.statusLine();
         if (line == null) return;
@@ -96,6 +120,29 @@ public abstract class GameRendererMixin {
         graphics.fill(0, 0, graphics.guiWidth(), 6 + lines * 9, 0xA0000000);
         graphics.drawWordWrap(mc.font, FormattedText.of(line), 4, 4, width, 0xFFFFD27A);
     }
+
+    //#if MC >= 1.21.5
+    /**
+     * Vanilla clears the depth before drawing the hand over the world. The hand is not drawn in VR,
+     * and the controllers need the world's depth later, so the clear is skipped.
+     */
+    @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/systems/CommandEncoder;clearDepthTexture(Lcom/mojang/blaze3d/textures/GpuTexture;D)V"))
+    private void resinvr$keepWorldDepth(com.mojang.blaze3d.systems.CommandEncoder encoder,
+                                        com.mojang.blaze3d.textures.GpuTexture texture, double depth, Operation<Void> original) {
+        ResinVrClient vr = ResinVrClient.get();
+        if (vr == null || !vr.isVrFrame()) original.call(encoder, texture, depth);
+    }
+    //#endif
+
+    //#if MC >= 1.21.6
+    /** The first-person hand follows the head, not the controller; hidden in VR for now. */
+    @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
+    private void resinvr$noHand(CallbackInfo ci) {
+        ResinVrClient vr = ResinVrClient.get();
+        if (vr != null && vr.isVrFrame()) ci.cancel();
+    }
+    //#endif
 
     @Inject(method = "getProjectionMatrix", at = @At("HEAD"), cancellable = true)
     //#if MC >= 1.21.2

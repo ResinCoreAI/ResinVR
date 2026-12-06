@@ -39,6 +39,7 @@ public final class McTargetPlugin implements Plugin<Project> {
             t.setGroup("resinvr");
             t.setDescription("Preprocesses mc/common for this Minecraft version and loader");
             t.getSources().from(new java.io.File(common, "java"));
+            t.getRenames().set(project.getRootProject().file("mc/common/renames.txt"));
             t.getMinecraft().set(ext.getMinecraft());
             t.getLoader().set(ext.getLoader());
             t.getJavaLevel().set(ext.getJavaLevel());

@@ -127,7 +127,7 @@ public final class TestDriver {
         String name = "resinvr-" + pendingShot + ".png";
         pendingShot = null;
         Minecraft mc = Minecraft.getInstance();
-        //#if MC >= 26.1
+        //#if MC >= 1.21.6
         Screenshot.grab(mc.gameDirectory, name, McCompat.mainTarget(mc), 1, msg -> Log.info("Test screenshot: " + msg.getString()));
         //#else
         Screenshot.grab(mc.gameDirectory, name, McCompat.mainTarget(mc), msg -> Log.info("Test screenshot: " + msg.getString()));

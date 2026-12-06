@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-//#if MC >= 26.1
+//#if MC >= 26.2
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 //#endif
 
@@ -20,7 +20,7 @@ public abstract class MinecraftMixin {
         if (vr != null) vr.onTick();
     }
 
-    //#if MC >= 26.1
+    //#if MC >= 26.2
     @Inject(method = "close", at = @At("HEAD"))
     //#else
     @Inject(method = "destroy", at = @At("HEAD"))
@@ -37,7 +37,9 @@ public abstract class MinecraftMixin {
         ResinVrClient vr = ResinVrClient.get();
         if (vr != null) vr.pointer().pick(partialTicks);
     }
+    //#endif
 
+    //#if MC >= 26.2
     /** No vsync to the monitor while a headset paces the frames. */
     @ModifyArg(method = "renderFrame", index = 1, at = @At(value = "INVOKE",
             target = "Lcom/mojang/renderpearl/api/device/GpuSurface$PresentMode;getSupportedVsyncMode(Ljava/util/Collection;Z)Lcom/mojang/renderpearl/api/device/GpuSurface$PresentMode;"))

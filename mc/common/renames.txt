@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Puirkle
+#
+# Classes and packages that moved between Minecraft versions. mc/common is written with the newest
+# names; for each line whose condition holds, the preprocessor writes `from` as `to`, both as
+# a.b.C and as a/b/C (mixin target strings). Format: condition | from | to
+# Longer (more specific) names come first.
+
+# 26.3 moved the renderer from com.mojang.blaze3d into com.mojang.renderpearl.
+MC < 26.3 | com.mojang.renderpearl.api.GpuFormat | com.mojang.blaze3d.GpuFormat
+MC < 26.3 | com.mojang.renderpearl.api.commands.CommandEncoder | com.mojang.blaze3d.systems.CommandEncoder
+MC < 26.3 | com.mojang.renderpearl.api.device.GpuSurface | com.mojang.blaze3d.systems.GpuSurface
+MC < 26.3 | com.mojang.renderpearl.api.device.GpuBackend | com.mojang.blaze3d.systems.GpuBackend
+MC < 26.3 | com.mojang.renderpearl.api.textures.GpuTexture | com.mojang.blaze3d.textures.GpuTexture
+MC < 26.3 | com.mojang.renderpearl.backend.opengl.GlBackend | com.mojang.blaze3d.opengl.GlBackend
+MC < 26.3 | com.mojang.renderpearl.backend.opengl.GlTexture | com.mojang.blaze3d.opengl.GlTexture

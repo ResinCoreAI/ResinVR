@@ -63,7 +63,11 @@ public abstract class CameraVrMixin {
     private void resinvr$cullBothEyes(CallbackInfoReturnable<Matrix4f> cir) {
         ResinVrClient vr = ResinVrClient.get();
         if (vr == null) return;
+        //#if MC >= 26.2
         Matrix4f m = vr.cullingProjection(depthFar, RenderSystem.getDevice().getDeviceInfo().isZZeroToOne());
+        //#else
+        Matrix4f m = vr.cullingProjection(depthFar, false);
+        //#endif
         if (m != null) cir.setReturnValue(m);
     }
 }

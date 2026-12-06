@@ -91,9 +91,24 @@ rewrite), its renderer classes become `//#file`-gated siblings instead of long b
 | M5 | 1.20.5 - 1.21.1 | DeltaTracker, new vertex builder API, LWJGL 3.3.3 |
 | M6 | 1.21.2 - 1.21.4 | shader program and render target changes |
 | M7 | 1.21.5 - 1.21.11 | GpuDevice / RenderPass abstraction (Blaze3D rewrite) |
-| M8 | 26.1 and newer | unobfuscated Minecraft, Java 25, SDL3 window, renderpearl renderer (OpenGL or Vulkan), extract-then-render frames, reversed depth |
+| M8 | 26.1 and newer | unobfuscated Minecraft, Java 25, extract-then-render frames |
 
-M8 notes (from the decompiled 26.3):
+Where things moved inside M7 and M8 (each found by building against that version):
+- 1.21.5: GPU device and command encoder (clears name their textures, no `bindWrite`), `GlTexture.glId()`,
+  `Inventory.getSelectedSlot()`, `ClientInput.moveVector`, `TextureTarget(name, w, h, depth)`.
+- 1.21.6: GUI collected first and drawn later (`GuiRenderer`), no `GameRenderer.setRenderHand`,
+  `Screenshot.grab(..., scale, ...)`, `WorldVersion.name()`.
+- 1.21.9: input events as records (`MouseButtonInfo`), `Window.handle()`, `invertMouseY`,
+  `CreateWorldScreen.openFresh(mc, Runnable)`.
+- 1.21.11: `improvedTransparency` replaces Fabulous, `Camera.setup(Level, ...)`.
+- 26.1: unobfuscated, Java 25, LWJGL 3.4.1; camera set up in `GameRenderer.update` and extracted
+  into `CameraRenderState` before drawing.
+- 26.2: screens and overlay on `Gui`, HUD in its own `Hud` class, main target on `GameRenderer`,
+  reversed depth, window surfaces with present modes, Vulkan backend next to OpenGL.
+- 26.3: renderer moved to `com.mojang.renderpearl`, SDL3 window, 5-argument `onMove`.
+  Moved packages are listed once in `mc/common/renames.txt` instead of `//#if` lines.
+
+M8 notes (from the decompiled 26.3; 26.1 and 26.2 differ as listed above):
 - The frame is set up first (`GameRenderer.update`: camera; `Minecraft.pick`; `GameRenderer.extract`:
   culling and render states), then drawn (`GameRenderer.render`). ResinVR starts the VR frame before
   `update`, puts the camera on the head there and culls with a view wide enough for both eyes; while
@@ -155,7 +170,13 @@ Progress:
       in FML before any mod code: it never registers Minecraft as a mod from the dev classpath, so
       the Minecraft version is null. Next: try the built jar in a real NeoForge 26.3 install, or a
       newer ModDevGradle/FML.
-- [ ] 1.21.5 - 1.21.11 (era M7) and 26.1/26.2.
+- [x] Fabric 1.21.5, 1.21.6 - 1.21.8 (built on 1.21.8), 1.21.9 - 1.21.10 (built on 1.21.10),
+      1.21.11, 26.1 - 26.1.2 and 26.2: smoke test passes on each. 1.21.1, 1.21.4, 26.3 re-tested.
+- [x] NeoForge 1.21.5 (21.5.101), 1.21.8 (21.8.57), 1.21.10 (21.10.64), 1.21.11 (21.11.48):
+      smoke test passes on each (dev runs from a `subst` drive).
+- [ ] NeoForge 26.1 (26.1.2.130) and 26.2 (26.2.0.95): jars build, but the dev run fails in FML
+      exactly like 26.3 (Minecraft never registered as a mod, version null), also with FML 11.0.23.
+      The jars need a test in a real NeoForge 26.x install (Resin Launcher can make one).
 - [ ] Forge 1.21.1: layer written (ForgeGradle 7, MixinExtras nested); its first setup keeps timing
       out on Forge's Maven server, so it is not built or tested yet. `-Presinvr.noForge` skips it.
 - [ ] Widen each jar to its whole era (1.21.2/1.21.3 next to 1.21.4, 1.20.5/1.20.6 next to 1.21.1),
@@ -171,6 +192,46 @@ Steps:
    hand-held item rendering at the grip pose, bow aiming from both hands, swimming/climbing by
    arm motion, teleport movement option, seated mode, comfort vignette, height calibration,
    VR settings screen, rebindable controls, keyboard in VR.
+
+### Feature set (user request 2026-12-06: "same as vivecraft hand playerskin all feature")
+The goal is the full VR experience players know from other VR mods. Each feature is rebuilt from
+how it behaves in game and from Minecraft's own code. No other mod's code is opened (see Ground
+rules). The shared parts live in `core` (pure math and logic, unit tested), and only the drawing
+and the game hooks live in `mc/common`.
+
+Body and hands
+- [ ] First-person hands and forearms drawn from the player's own skin (slim and wide models,
+      sleeve layers), following each controller. An optional "controller" look instead.
+- [ ] Held items in the hand that holds them: main hand and offhand, swapped for left-handed
+      players. Item-specific grips (sword, pickaxe, bow, shield, map, trident).
+- [ ] Optional full-body look: an estimated torso and legs from head and hand poses
+      (inverse kinematics), mirror-correct in third person and in the mirror view.
+
+Interaction (room scale)
+- [ ] Swing to hit: hand speed and the hand's path decide entity hits and block breaking.
+- [ ] Two-handed bow: draw by pulling the string hand back from the bow hand, aim along the arrow.
+- [ ] Eat and drink by bringing food to the mouth. Use items by touching them to blocks
+      (buttons, levers, doors, note blocks).
+- [ ] Climbing ladders and vines by grabbing. Swimming by arm strokes. Rowing boats with the arms.
+- [ ] Real crouch and jump (head height) with calibration of the player's height.
+- [ ] Backpack: reach over a shoulder to swap items. Touch the hotbar on the wrist or hip.
+- [ ] Haptics (OpenXR haptic output) on hits, block breaks, bow draw and damage.
+
+Movement and comfort
+- [ ] Smooth movement along the head or the controller, teleport with an arc (only when the
+      server allows it or in single player), snap and smooth turning, seated mode.
+- [ ] Comfort vignette while moving, world scale, adjustable heights.
+- [ ] Elytra: steer with head or hands.
+
+Menus and tools
+- [ ] Radial quick menu, VR keyboard for chat and signs, GUI panel that can be grabbed and moved.
+- [ ] Settings screen in game for every option in `resinvr.properties`.
+- [ ] Menu world: a small scene behind the title screen instead of a flat panel.
+- [ ] Camera tool for screenshots from the hand, and a third-person spectator view on the monitor.
+
+Multiplayer (needs ResinVR on the server too, phase 4)
+- [ ] Other players see VR players' head, hands, held items and skin arms.
+- [ ] Hand-based reach, bow and trident aim, and swing hits checked by the server.
 
 ### Phase 3 - legacy Forge (1.7.10 - 1.12.2)
 - Minecraft uses LWJGL 2 there, which shares package names with LWJGL 3, so the OpenXR binding is

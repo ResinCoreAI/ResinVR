@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Puirkle
-//#file MC >= 26.1
+//#file MC >= 26.3
 package ai.resincore.resinvr.mc.mixin;
 
 import ai.resincore.resinvr.mc.TestDriver;

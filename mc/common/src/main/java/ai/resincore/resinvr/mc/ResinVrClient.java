@@ -18,10 +18,10 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-//#if MC < 26.1
+//#if MC < 1.21.11
 import net.minecraft.client.GraphicsStatus;
 //#endif
-//#if MC >= 26.1
+//#if MC >= 1.21.5
 import ai.resincore.resinvr.mc.mixin.ClientInputAccessor;
 import net.minecraft.world.phys.Vec2;
 //#endif
@@ -125,11 +125,18 @@ public final class ResinVrClient {
     private void onStarted() {
         Minecraft mc = Minecraft.getInstance();
         mc.options.setCameraType(CameraType.FIRST_PERSON);
-        //#if MC < 26.1
+        //#if MC < 1.21.6
         savedRenderHand = true;
         mc.gameRenderer.setRenderHand(false);
+        //#endif
+        // Fabulous / improved transparency draws through a post-processing chain sized to the window, not the eyes.
+        //#if MC >= 1.21.11
+        if (mc.options.improvedTransparency().get()) {
+            mc.options.improvedTransparency().set(false);
+            Log.info("Turned off improved transparency for VR");
+        }
+        //#else
         if (mc.options.graphicsMode().get() == GraphicsStatus.FABULOUS) {
-            // Fabulous' post-processing chain is sized to the window, not to the eyes.
             mc.options.graphicsMode().set(GraphicsStatus.FANCY);
             Log.info("Switched graphics from Fabulous to Fancy for VR");
         }
@@ -150,7 +157,7 @@ public final class ResinVrClient {
         Minecraft mc = Minecraft.getInstance();
         renderer.destroyTargets();
         frameStarted = false;
-        //#if MC < 26.1
+        //#if MC < 1.21.6
         mc.gameRenderer.setRenderHand(savedRenderHand);
         //#endif
         setVsyncOff(mc, false);
@@ -166,7 +173,7 @@ public final class ResinVrClient {
 
     private void setVsyncOff(Minecraft mc, boolean off) {
         vsyncOff = off;
-        //#if MC >= 26.1
+        //#if MC >= 26.2
         ((ai.resincore.resinvr.mc.mixin.MinecraftAccessor) mc).resinvr$setWindowSurfaceNeedsReconfiguring(true);
         //#else
         mc.getWindow().updateVsync(!off && mc.options.enableVsync().get());
@@ -358,7 +365,7 @@ public final class ResinVrClient {
         }
     }
 
-    //#if MC >= 26.1
+    //#if MC >= 1.21.5
     /** KeyboardInput.tick: adds the left stick to the keyboard's movement (the player scales it for sneaking). */
     public void applyMovement(ClientInput in) {
         if (!session.isActive() || !input.hasMovement()) return;

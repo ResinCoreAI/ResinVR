@@ -8,7 +8,11 @@ import ai.resincore.resinvr.core.math.Pose;
 import ai.resincore.resinvr.mc.ResinVrClient;
 import net.minecraft.client.Camera;
 import net.minecraft.world.entity.Entity;
+//#if MC >= 1.21.11
+import net.minecraft.world.level.Level;
+//#else
 import net.minecraft.world.level.BlockGetter;
+//#endif
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.joml.Quaternionf;
@@ -37,7 +41,12 @@ public abstract class CameraMixin {
     protected abstract void setPosition(Vec3 pos);
 
     @Inject(method = "setup", at = @At("TAIL"))
-    private void resinvr$vrPose(BlockGetter level, Entity entity, boolean detached, boolean thirdPersonReverse,
+    //#if MC >= 1.21.11
+    private void resinvr$vrPose(Level level,
+    //#else
+    private void resinvr$vrPose(BlockGetter level,
+    //#endif
+                                 Entity entity, boolean detached, boolean thirdPersonReverse,
                                  float partialTick, CallbackInfo ci) {
         ResinVrClient vr = ResinVrClient.get();
         Pose pose = vr == null ? null : vr.cameraPose();

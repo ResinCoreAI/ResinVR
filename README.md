@@ -43,18 +43,22 @@ Jars land in `mc/<version>/<loader>/build/libs/`, Quest copies (`*-quest.jar`) i
 
 - `-Presinvr.noForge` leaves out the Forge layers (their first setup downloads a lot from Forge's server).
 - `-Presinvr.quilt` runs a Fabric layer on Quilt's loader.
-- The Minecraft code lives once in `mc/common`; `//#if MC >= 1.21.2` lines pick per version (see PLAN.md).
+- The Minecraft code lives once in `mc/common`; `//#if MC >= 1.21.2` lines pick per version, and
+  `mc/common/renames.txt` lists classes that moved (see PLAN.md).
 
 ## Status
 
-Minecraft 1.21 / 1.21.1 and 1.21.4 on Fabric (and Quilt) and NeoForge, and 26.3 (the newest release) on
-Fabric; Meta Quest (standalone) through the Resin Launcher Quest app. NeoForge 26.3 builds but its dev
-run does not start yet; Forge 1.21.1 is written but not built yet. On 26.x VR needs the OpenGL renderer
-(chosen automatically when VR is on).
+Fabric (and Quilt): Minecraft 1.21 / 1.21.1, 1.21.4, 1.21.5, 1.21.6 - 1.21.8, 1.21.9 - 1.21.10, 1.21.11,
+26.1, 26.2 and 26.3 (the newest release). NeoForge: 1.21.1, 1.21.4, 1.21.5, 1.21.6 - 1.21.8,
+1.21.9 - 1.21.10 and 1.21.11; the 26.x NeoForge jars build but are untested (their dev runs stop inside
+NeoForge's loader). Forge 1.21.1 is written but not built yet. Meta Quest (standalone) through the
+Resin Launcher Quest app. On 26.x VR needs the OpenGL renderer (chosen automatically when VR is on).
 Stereo rendering, head tracking, controller movement, turning, buttons and pointing, menus and the
 HUD as panels in the world. Tested with the desktop preview; not yet on a headset.
 
 ![Desktop preview in a 1.21.1 world](docs/screenshots/fabric-1.21.1-2-turned.png)
+
+![Desktop preview in a 1.21.8 world with the inventory open](docs/screenshots/fabric-1.21.8-3-inventory.png)
 
 ![Desktop preview in a 26.3 world](docs/screenshots/fabric-26.3-1-world.png)
 

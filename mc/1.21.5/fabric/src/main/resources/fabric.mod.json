@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "resinvr",
+  "version": "${version}",
+  "name": "ResinVR",
+  "description": "Play Minecraft in virtual reality with any OpenXR headset. Client side; install it on the server too for the full feature set.",
+  "authors": ["Puirkle"],
+  "contact": {
+    "sources": "https://github.com/ResinCoreAI/ResinVR"
+  },
+  "license": "AGPL-3.0-only",
+  "icon": "assets/resinvr/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "client": ["ai.resincore.resinvr.fabric.ResinVrFabric"]
+  },
+  "mixins": [
+    { "config": "resinvr.mixins.json", "environment": "client" }
+  ],
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.5",
+    "java": ">=21"
+  }
+}

@@ -97,9 +97,8 @@ public final class StereoRenderer {
         vrFrame = true;
         McCompat.setMainTarget(mc, gui);
         //#if MC < 26.1
-        gui.setClearColor(0, 0, 0, 0);
-        clear(gui);
-        gui.bindWrite(true);
+        McCompat.clear(gui, 0x00000000);
+        McCompat.bindWrite(gui);
         //#endif
     }
 
@@ -129,7 +128,7 @@ public final class StereoRenderer {
         if (!vrFrame) return false;
         Minecraft mc = Minecraft.getInstance();
         //#if MC >= 26.1
-        CameraRenderState cam = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+        CameraRenderState cam = McCompat.cameraState(mc);
         CameraBackup backup = new CameraBackup(cam);
         //#endif
         try {
@@ -141,9 +140,8 @@ public final class StereoRenderer {
                 // The level renderer clears the target itself; the camera moves to this eye.
                 backup.applyEye(cam, client.session(), i, McCompat.depthFar(mc));
                 //#else
-                eye.setClearColor(0, 0, 0, 1);
-                clear(eye);
-                eye.bindWrite(true);
+                McCompat.clear(eye, 0xFF000000);
+                McCompat.bindWrite(eye);
                 //#endif
                 renderLevel.run();
             }
@@ -154,7 +152,7 @@ public final class StereoRenderer {
             //#endif
             McCompat.setMainTarget(mc, gui);
             //#if MC < 26.1
-            gui.bindWrite(true);
+            McCompat.bindWrite(gui);
             //#endif
         }
         levelRendered = true;
@@ -174,7 +172,7 @@ public final class StereoRenderer {
         } finally {
             McCompat.setMainTarget(mc, gui);
             //#if MC < 26.1
-            gui.bindWrite(true);
+            McCompat.bindWrite(gui);
             //#endif
         }
     }
@@ -213,7 +211,7 @@ public final class StereoRenderer {
             gl.end();
         }
         //#if MC < 26.1
-        windowTarget.bindWrite(true);
+        McCompat.bindWrite(windowTarget);
         //#endif
         windowTarget = null;
     }
@@ -352,16 +350,6 @@ public final class StereoRenderer {
         int fbo = gl.framebuffer(i, McCompat.colorTexture(eye), McCompat.depthTexture(eye));
         gl.blitFit(fbo, eye.width, eye.height, x, 0, w, h);
     }
-
-    //#if MC < 26.1
-    private static void clear(RenderTarget t) {
-        //#if MC >= 1.21.2
-        t.clear();
-        //#else
-        t.clear(Minecraft.ON_OSX);
-        //#endif
-    }
-    //#endif
 
     void destroyTargets() {
         vrFrame = false;

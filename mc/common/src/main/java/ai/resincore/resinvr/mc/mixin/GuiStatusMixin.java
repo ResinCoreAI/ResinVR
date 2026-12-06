@@ -19,10 +19,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.List;
 
 /** Status line (preview notice, "no headset found", ...) on top of every HUD and menu. */
+//#if MC >= 26.2
 @Mixin(Gui.class)
+//#else
+@Mixin(net.minecraft.client.renderer.GameRenderer.class)
+//#endif
 public abstract class GuiStatusMixin {
+    //#if MC >= 26.2
     @Inject(method = "extractRenderState", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/Hud;extractDeferredSubtitles()V"))
+    //#else
+    @Inject(method = "extractGui", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/Gui;extractDeferredSubtitles()V"))
+    //#endif
     private void resinvr$status(DeltaTracker deltaTracker, boolean shouldRenderLevel, boolean resourcesLoaded, CallbackInfo ci,
                                 @Local GuiGraphicsExtractor graphics) {
         ResinVrClient vr = ResinVrClient.get();
