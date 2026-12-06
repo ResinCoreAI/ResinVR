@@ -9,6 +9,9 @@ import org.spongepowered.asm.mixin.Mutable;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
+//#if MC < 1.21.2
+import org.spongepowered.asm.mixin.gen.Invoker;
+//#endif
 
 @Mixin(Minecraft.class)
 public interface MinecraftAccessor {
@@ -21,5 +24,11 @@ public interface MinecraftAccessor {
     @Mutable
     @Accessor("mainRenderTarget")
     void resinvr$setMainRenderTarget(RenderTarget target);
+    //#endif
+
+    //#if MC < 1.21.2
+    /** The game's frame cap for this frame, for the test run's report. */
+    @Invoker("getFramerateLimit")
+    int resinvr$getFramerateLimit();
     //#endif
 }

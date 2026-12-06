@@ -4,6 +4,8 @@ package ai.resincore.resinvr.mc;
 
 import ai.resincore.resinvr.core.VrSession;
 import ai.resincore.resinvr.core.body.SkinArm;
+import ai.resincore.resinvr.core.comfort.ComfortVignette;
+import ai.resincore.resinvr.core.comfort.LazyFollow;
 import ai.resincore.resinvr.core.config.VrConfig;
 import ai.resincore.resinvr.core.math.Pose;
 import ai.resincore.resinvr.core.math.Quat;
@@ -49,6 +51,10 @@ public final class StereoRenderer {
     private double panelWidth = 1.4;
     private double panelHeight = 0.8;
     private boolean panelAnchored;
+    private final ComfortVignette vignette = new ComfortVignette();
+    private final LazyFollow hudHeading = new LazyFollow();
+    private long lastFrameNanos;
+    private double frameSeconds;
     private Object anchoredScreen;
 
     StereoRenderer(ResinVrClient client) {
@@ -190,6 +196,11 @@ public final class StereoRenderer {
         Minecraft mc = Minecraft.getInstance();
         McCompat.setMainTarget(mc, windowTarget);
 
+        long now = System.nanoTime();
+        frameSeconds = lastFrameNanos == 0 ? 0 : Math.min(0.25, (now - lastFrameNanos) / 1e9);
+        lastFrameNanos = now;
+        vignette.update(client.motion(), frameSeconds);
+
         Pose head = s.head();
         updatePanel(mc, head);
         client.pointer().updateMenuPointer(mc);
@@ -226,9 +237,11 @@ public final class StereoRenderer {
         VrConfig config = client.config();
         if (menu) {
             Object shown = screen != null ? screen : overlay;
+            hudHeading.reset();
             if (!panelAnchored || shown != anchoredScreen) {
-                // Menus open where the player looks (pitch limited to 30 degrees) and stay there.
-                double pitch = Math.max(Math.toRadians(-30), Math.min(Math.toRadians(30), head.orientation.pitch()));
+                // Menus open where the player looks and stay there: a little below the gaze, so
+                // the arms can point at them low, and never far up, which strains the neck.
+                double pitch = Math.max(Math.toRadians(-35), Math.min(Math.toRadians(15), head.orientation.pitch() - Math.toRadians(5)));
                 Quat look = Quat.yaw(headYaw).mul(Quat.pitch(pitch));
                 panelCenter = head.position.add(look.rotate(new Vec3(0, 0, -config.menuDistance)));
                 panelRotation = look;
@@ -237,10 +250,12 @@ public final class StereoRenderer {
             }
             panelWidth = config.menuDistance * 0.95;
         } else {
-            // The HUD floats low in front of the body, tilted up, and turns with the head's heading.
+            // The HUD floats low in front of the body, tilted up. It stays put while the player
+            // looks around and swings back in front when they turn (and turns with the room).
             panelAnchored = false;
             anchoredScreen = null;
-            Quat yaw = Quat.yaw(headYaw);
+            double roomYaw = client.session().playSpace().yaw();
+            Quat yaw = Quat.yaw(hudHeading.update(headYaw - roomYaw, frameSeconds) + roomYaw);
             panelCenter = head.position.add(yaw.rotate(new Vec3(0, -0.45, -0.9)));
             // Tilt the top away so the panel faces the eyes above it (a negative pitch turns its face up).
             panelRotation = yaw.mul(Quat.pitch(Math.toRadians(-28)));
@@ -257,6 +272,44 @@ public final class StereoRenderer {
         Matrix4f matrix = McCompat.eyeProjection(s.eyeFov(i), far).mul(view);
         drawPanel(eye.position, matrix);
         drawControllers(s, eye.position, matrix);
+        drawVignette(i, far);
+    }
+
+    /** How far the comfort vignette is closed right now, 0..1. */
+    public double vignetteAmount() { return vignette.amount(); }
+
+    /**
+     * The comfort vignette: black around a clear middle, with a soft edge, drawn in the eye's own
+     * frame so it stays centered on the view whatever the head does.
+     */
+    private void drawVignette(int i, float far) {
+        double strength = client.config().comfortVignette;
+        double amount = vignette.amount();
+        if (!ComfortVignette.visible(amount, strength)) return;
+        double clear = ComfortVignette.clearAngle(amount, strength);
+        double edge = Math.min(Math.toRadians(80), clear + ComfortVignette.FEATHER);
+        double r0 = Math.tan(clear);
+        double r1 = Math.tan(edge);
+        double r2 = 12; // past the edge of any lens
+        int segments = 48;
+        for (int k = 0; k < segments; k++) {
+            double a0 = 2 * Math.PI * k / segments;
+            double a1 = 2 * Math.PI * (k + 1) / segments;
+            ring(a0, a1, r0, r1, 0x00000000, 0xFF000000);
+            ring(a0, a1, r1, r2, 0xFF000000, 0xFF000000);
+        }
+        gl.draw(McCompat.eyeProjection(client.session().eyeFov(i), far), 0, false, 0);
+    }
+
+    /** One piece of a ring on the plane one meter in front of the eye, between two radii. */
+    private void ring(double a0, double a1, double inner, double outer, int innerColor, int outerColor) {
+        double c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        gl.vertex(inner * c0, inner * s0, -1, 0, 0, innerColor);
+        gl.vertex(outer * c0, outer * s0, -1, 0, 0, outerColor);
+        gl.vertex(outer * c1, outer * s1, -1, 0, 0, outerColor);
+        gl.vertex(inner * c0, inner * s0, -1, 0, 0, innerColor);
+        gl.vertex(outer * c1, outer * s1, -1, 0, 0, outerColor);
+        gl.vertex(inner * c1, inner * s1, -1, 0, 0, innerColor);
     }
 
     private void drawPanel(Vec3 eyeOffset, Matrix4f matrix) {

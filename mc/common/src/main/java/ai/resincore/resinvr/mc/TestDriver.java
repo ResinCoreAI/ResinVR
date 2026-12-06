@@ -26,7 +26,7 @@ import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
  * then quits. Screenshots go to the game's screenshots folder as resinvr-*.png.
  */
 public final class TestDriver {
-    private enum Step { TITLE, CREATE, WORLD, TURN, SHIELD, INVENTORY, QUIT, DONE }
+    private enum Step { TITLE, CREATE, WORLD, TURN, SHIELD, WALK, INVENTORY, QUIT, DONE }
 
     private final ResinVrClient client;
     private final boolean enabled = Boolean.getBoolean("resinvr.test.autoplay");
@@ -51,6 +51,8 @@ public final class TestDriver {
         switch (step) {
             case TITLE:
                 if (McCompat.screen(mc) instanceof TitleScreen && McCompat.overlay(mc) == null && ticks > 60) {
+                    Log.info("Test title screen: frame limit " + framerateLimit(mc) + ", pause on lost focus "
+                            + mc.options.pauseOnLostFocus + ", distortion " + mc.options.screenEffectScale().get());
                     shot("0-title");
                     McCompat.openCreateWorld(mc);
                     next(Step.CREATE);
@@ -115,6 +117,23 @@ public final class TestDriver {
                     // The same hit with the shield down must hurt, and must not pulse.
                     hitFromTheFront(mc);
                     poseHand(null);
+                    next(Step.WALK);
+                }
+                break;
+            case WALK:
+                // Drop the player from 30 blocks up (creative takes no fall damage): the comfort
+                // vignette should close while falling and open again after landing.
+                if (mc.player == null) {
+                    next(Step.INVENTORY);
+                } else if (ticks == 1) {
+                    Log.info("Test standing: vignette " + String.format(java.util.Locale.ROOT, "%.2f", client.renderer().vignetteAmount()));
+                    liftPlayer(mc, 30);
+                } else if (ticks == 18) {
+                    Log.info("Test falling: motion " + String.format(java.util.Locale.ROOT, "%.2f", client.motion())
+                            + " vignette " + String.format(java.util.Locale.ROOT, "%.2f", client.renderer().vignetteAmount()));
+                    shot("5-falling");
+                } else if (ticks == 70) {
+                    Log.info("Test stopped: vignette " + String.format(java.util.Locale.ROOT, "%.2f", client.renderer().vignetteAmount()));
                     next(Step.INVENTORY);
                 }
                 break;
@@ -149,7 +168,10 @@ public final class TestDriver {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p == null) return;
             p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            net.minecraft.world.phys.Vec3 front = p.getEyePosition().add(p.getLookAngle().scale(3));
+            // Shields guard the way the head faces.
+            double yaw = Math.toRadians(p.getYHeadRot());
+            net.minecraft.world.phys.Vec3 front = p.getEyePosition().add(-Math.sin(yaw) * 3, 0, Math.cos(yaw) * 3);
+            boolean blocking = p.isBlocking();
             net.minecraft.world.damagesource.DamageSource source =
                     new net.minecraft.world.damagesource.DamageSource(p.damageSources().explosion(null, null).typeHolder(), front);
             float healthBefore = p.getHealth();
@@ -158,9 +180,31 @@ public final class TestDriver {
             //#else
             p.hurt(source, 4);
             //#endif
-            Log.info("Test shield hit from the front: health " + healthBefore + " -> " + p.getHealth());
+            Log.info("Test shield hit from the front: server blocking " + blocking + ", health " + healthBefore + " -> " + p.getHealth());
             p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
         });
+    }
+
+    /** Moves the player straight up on the server, not flying, so they fall. */
+    private static void liftPlayer(Minecraft mc, double height) {
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        java.util.UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p == null) return;
+            p.getAbilities().flying = false;
+            p.onUpdateAbilities();
+            p.teleportTo(p.getX(), p.getY() + height, p.getZ());
+        });
+    }
+
+    private static int framerateLimit(Minecraft mc) {
+        //#if MC >= 1.21.2
+        return mc.getFramerateLimitTracker().getFramerateLimit();
+        //#else
+        return ((ai.resincore.resinvr.mc.mixin.MinecraftAccessor) mc).resinvr$getFramerateLimit();
+        //#endif
     }
 
     /** Holds the simulated shield hand in a pose; null lets it go. */

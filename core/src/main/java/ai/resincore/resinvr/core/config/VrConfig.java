@@ -33,6 +33,8 @@ public final class VrConfig {
     public boolean shieldGesture = true;
     /** Strength of controller vibration, 0 (off) to 1. */
     public float haptics = 1.0f;
+    /** How far the view narrows while the game moves the player, 0 (never) to 1. */
+    public float comfortVignette = 0.7f;
     /** Distance of menus in front of the player, meters. */
     public double menuDistance = 1.6;
 
@@ -57,6 +59,7 @@ public final class VrConfig {
                 c.hands = choice(p, "hands", Hands.class, c.hands);
                 c.shieldGesture = bool(p, "shieldGesture", c.shieldGesture);
                 c.haptics = (float) num(p, "haptics", c.haptics, 0, 1);
+                c.comfortVignette = (float) num(p, "comfortVignette", c.comfortVignette, 0, 1);
             } catch (IOException | RuntimeException e) {
                 Log.warn("Could not read " + file + ", using defaults", e);
             }
@@ -81,6 +84,7 @@ public final class VrConfig {
         p.setProperty("hands", hands.name().toLowerCase(Locale.ROOT));
         p.setProperty("shieldGesture", Boolean.toString(shieldGesture));
         p.setProperty("haptics", Float.toString(haptics));
+        p.setProperty("comfortVignette", Float.toString(comfortVignette));
         try {
             Files.createDirectories(file.getParent());
             try (OutputStream out = Files.newOutputStream(file)) {

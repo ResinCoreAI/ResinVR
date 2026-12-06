@@ -27,6 +27,10 @@ See [PLAN.md](PLAN.md) for the design and the road to every version and loader.
 
 Settings live in `config/resinvr.properties`.
 
+Comfort: snap turning is the default (`smoothTurn=true` for smooth), the view narrows while the game
+moves you (`comfortVignette`, 0 to 1), the HUD stays put until you turn, and the game's frame caps,
+pause on lost focus and screen-warp effects are off while you play in a headset.
+
 ## Launcher
 
 The ResinCraft launcher passes `-Dresinvr.start=true|false` in VR mode; ResinVR honors it.

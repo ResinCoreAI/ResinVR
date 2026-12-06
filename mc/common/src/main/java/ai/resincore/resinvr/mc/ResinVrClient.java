@@ -5,6 +5,7 @@ package ai.resincore.resinvr.mc;
 import ai.resincore.resinvr.core.Log;
 import ai.resincore.resinvr.core.VrSession;
 import ai.resincore.resinvr.core.body.ShieldGesture;
+import ai.resincore.resinvr.core.comfort.ComfortVignette;
 import ai.resincore.resinvr.core.config.VrConfig;
 import ai.resincore.resinvr.core.input.Action;
 import ai.resincore.resinvr.core.input.GameInput;
@@ -69,6 +70,14 @@ public final class ResinVrClient {
     private long statusUntil;
     private GameInput input = GameInput.none();
     private final ShieldGesture shieldGesture = new ShieldGesture();
+    /** Test runs can treat the desktop preview like a headset for frame pacing and focus. */
+    private static final boolean TEST_HEADSET_PACING = Boolean.getBoolean("resinvr.test.headsetPacing");
+    /** Settings changed for VR and put back when VR stops (null when unchanged). */
+    private Boolean savedPauseOnLostFocus;
+    private Double savedDistortion;
+    /** Where the player was last tick, for the comfort vignette (NaN when unknown). */
+    private double lastX = Double.NaN, lastY, lastZ;
+    private double motion;
     private static final String SHIELD_BLOCK_SOUND = "minecraft:item.shield.block";
     private static final double SHIELD_UP_SECONDS = 0.03;
     private static final float SHIELD_UP_STRENGTH = 0.3f;
@@ -158,7 +167,24 @@ public final class ResinVrClient {
         //#endif
         // The headset paces frames; vsync to the monitor would halve the headset's frame rate.
         setVsyncOff(mc, session.isHeadset());
+        if (headsetPacesFrames() && mc.options.pauseOnLostFocus) {
+            // The player looks into the headset, not at the monitor: the game window losing focus
+            // (a click on the desktop, Link's own window) must not pause the game under them.
+            savedPauseOnLostFocus = true;
+            mc.options.pauseOnLostFocus = false;
+            Log.info("Turned off pause on lost focus for the headset");
+        }
+        double distortion = mc.options.screenEffectScale().get();
+        if (distortion > 0) {
+            // Nausea and nether portals warp and spin the view without the head moving, the worst
+            // thing for motion sickness; at 0 the game shows its plain green overlay instead.
+            savedDistortion = distortion;
+            mc.options.screenEffectScale().set(0.0);
+            Log.info("Turned off distortion effects for VR");
+        }
         lastPlayer = null;
+        lastX = Double.NaN;
+        motion = 0;
         statusUntil = System.currentTimeMillis() + 15_000;
     }
 
@@ -173,11 +199,49 @@ public final class ResinVrClient {
         renderer.destroyTargets();
         frameStarted = false;
         setVsyncOff(mc, false);
+        // Put back what VR changed, unless the player changed it themselves meanwhile.
+        if (savedPauseOnLostFocus != null && !mc.options.pauseOnLostFocus) mc.options.pauseOnLostFocus = savedPauseOnLostFocus;
+        savedPauseOnLostFocus = null;
+        if (savedDistortion != null && mc.options.screenEffectScale().get() == 0.0) mc.options.screenEffectScale().set(savedDistortion);
+        savedDistortion = null;
         statusUntil = System.currentTimeMillis() + 15_000;
     }
 
     public void shutdown() {
         if (session.isActive()) stop("game closing");
+    }
+
+    /** True while a headset waits for each frame itself, so the game's own frame caps must stay off. */
+    public boolean headsetPacesFrames() {
+        return session.isActive() && (session.isHeadset() || TEST_HEADSET_PACING);
+    }
+
+    /** How strongly the game is moving the player right now, 0..1, for the comfort vignette. */
+    public double motion() { return motion; }
+
+    /**
+     * Measures motion the player's body does not make: walking with the stick, smooth turning,
+     * falling, riding, knockback. Room-scale steps don't move the player, so they never count.
+     */
+    private void trackMotion(Minecraft mc) {
+        Player player = mc.player;
+        if (player == null || McCompat.screen(mc) != null && mc.isPaused()) {
+            lastX = Double.NaN;
+            motion = 0;
+            return;
+        }
+        double speed = 0;
+        if (!Double.isNaN(lastX)) {
+            double dx = player.getX() - lastX, dy = player.getY() - lastY, dz = player.getZ() - lastZ;
+            double perTick = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            speed = perTick > 8 ? 0 : perTick * 20; // a teleport or respawn is not motion
+        }
+        lastX = player.getX();
+        lastY = player.getY();
+        lastZ = player.getZ();
+        // Snap turns are instant, with no motion to see; only smooth turning counts.
+        double turnRate = config.smoothTurn ? input.turn * 20 : 0;
+        motion = ComfortVignette.target(speed, turnRate);
     }
 
     /** True while vsync is held off for the headset; read by the window code. */
@@ -312,6 +376,7 @@ public final class ResinVrClient {
             return;
         }
         input = session.pollInput();
+        trackMotion(mc);
         if (McCompat.screen(mc) != null) {
             // Menus: the right trigger clicks where the laser points.
             pointer.handleMenuInput(input);

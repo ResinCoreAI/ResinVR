@@ -248,15 +248,40 @@ Movement and comfort
 - [ ] Smooth movement along the head or the controller, teleport with an arc (only when the
       server allows it or in single player), snap and smooth turning, seated mode.
       Run-in-place as a third way to walk.
-- [ ] Comfort vignette while moving, red tint on damage, world scale, adjustable heights.
+- [x] Comfort vignette (`core/comfort/ComfortVignette`): the view narrows to a soft-edged circle
+      while the game moves the player without their body moving: stick walking, smooth turning,
+      falling, riding, knockback. It closes in about 0.1 s, opens in about 0.3 s, ignores
+      teleports and snap turns, and `comfortVignette=0..1` sets how far it closes (0 turns it off).
+- [x] Seated play and height: recentering (Y) makes the current head height the player's eye
+      height, so seated and standing players both see from the player's eyes.
+- [ ] Red tint on damage, adjustable world scale in game, a seated mode that keeps real crouching
+      for standing players only.
 - [ ] Options: movement inertia, simulate falling when stepping off an edge in room scale, walk up
       full blocks, auto-sprint when the stick is pushed far.
 - [ ] Elytra: steer with head or hands.
 
+Frame pacing and comfort guards
+- [x] No game frame cap while a headset paces frames: menus at 60 FPS, a low max FPS setting, and
+      the 30/10 FPS limits for a minimized window or no keyboard and mouse input (from 1.21.2,
+      and controllers don't count as input) would all leave the headset showing old frames.
+- [x] No pause when the game window loses focus while a headset is in use (the player is not
+      looking at the monitor). Put back when VR stops.
+- [x] Distortion effects (nausea and portal warping) at 0 in VR: the game then shows its plain
+      green overlay instead of warping the view. Put back when VR stops. View bobbing and the hurt
+      shake were already off in VR.
+- [ ] Render scale setting, so a slow PC lowers the resolution instead of missing frames.
+- [ ] Judge on a headset: vignette strength, text size of menus and the HUD at the panel
+      distances, frame timing over Link and standalone, and comfort with people new to VR.
+
 Menus and tools
 - [ ] Radial quick menu with custom quick commands, VR keyboard for chat and signs (pressed with
       the hands or aimed with the laser), GUI panel that can be grabbed and moved.
-- [ ] HUD placement: in front (today), on the back of a hand, on the wrist, or locked to the head.
+- [x] HUD follows lazily (`core/comfort/LazyFollow`): it stays still while the player looks around
+      within 30 degrees and swings smoothly back in front when they turn, and it turns with snap
+      and smooth turns. Content fixed to the head is tiring and breaks the sense of being there.
+- [x] Menus open a little below the gaze and never more than 15 degrees up (looking up strains the
+      neck more than looking down, and pointing low tires the arms less).
+- [ ] HUD placement options: low in front (today), on the back of a hand, on the wrist.
 - [ ] Settings screen in game for every option in `resinvr.properties`.
 - [ ] Menu world: a small scene behind the title screen instead of a flat panel.
 - [ ] Camera tool for screenshots from the hand, and a third-person spectator view on the monitor.
