@@ -152,7 +152,7 @@ Known gaps after phase 1 (next up):
 - The session, swapchain and controller code paths only run with a headset; they follow the spec
   but are untested on hardware. A SteamVR or Meta runtime on a PC with a headset is the next test.
 - Movement follows the head, not the controller; no room-scale walking yet.
-- Held items are not drawn in the hands; the controllers are simple boxes.
+- Held items are not drawn in the hands yet (the skin arms are; see the feature set).
 - Fabulous graphics is switched to Fancy in VR; glowing outlines and post effects are skipped.
 - F7 is a fixed key; a rebindable key mapping needs each loader's key registration.
 - NeoForge dev runs (`runClient`) fail when the project path contains `!`
@@ -200,8 +200,12 @@ rules). The shared parts live in `core` (pure math and logic, unit tested), and 
 and the game hooks live in `mc/common`.
 
 Body and hands
-- [ ] First-person hands and forearms drawn from the player's own skin (slim and wide models,
-      sleeve layers), following each controller. An optional "controller" look instead.
+- [x] First-person hands and forearms drawn from the player's own skin (slim and wide models,
+      sleeve layers), following each controller. `hands=controllers` in `resinvr.properties`
+      gives the old box look. The arm shape and UVs are in `core/body/SkinArm` (unit tested);
+      the game side only fetches the skin texture (`McCompat.playerSkin`) and draws it.
+- [ ] Reverse hands for left-handed players (main hand on the left controller).
+- [ ] Arms turn see-through while sneaking, so they don't block the view of edges.
 - [ ] Held items in the hand that holds them: main hand and offhand, swapped for left-handed
       players. Item-specific grips (sword, pickaxe, bow, shield, map, trident).
 - [ ] Optional full-body look: an estimated torso and legs from head and hand poses
@@ -209,6 +213,7 @@ Body and hands
 
 Interaction (room scale)
 - [ ] Swing to hit: hand speed and the hand's path decide entity hits and block breaking.
+      Swing mining in survival only (creative keeps the trigger), as an option.
 - [ ] Two-handed bow: draw by pulling the string hand back from the bow hand, aim along the arrow.
 - [ ] Eat and drink by bringing food to the mouth. Use items by touching them to blocks
       (buttons, levers, doors, note blocks).
@@ -220,11 +225,16 @@ Interaction (room scale)
 Movement and comfort
 - [ ] Smooth movement along the head or the controller, teleport with an arc (only when the
       server allows it or in single player), snap and smooth turning, seated mode.
-- [ ] Comfort vignette while moving, world scale, adjustable heights.
+      Run-in-place as a third way to walk.
+- [ ] Comfort vignette while moving, red tint on damage, world scale, adjustable heights.
+- [ ] Options: movement inertia, simulate falling when stepping off an edge in room scale, walk up
+      full blocks, auto-sprint when the stick is pushed far.
 - [ ] Elytra: steer with head or hands.
 
 Menus and tools
-- [ ] Radial quick menu, VR keyboard for chat and signs, GUI panel that can be grabbed and moved.
+- [ ] Radial quick menu with custom quick commands, VR keyboard for chat and signs (pressed with
+      the hands or aimed with the laser), GUI panel that can be grabbed and moved.
+- [ ] HUD placement: in front (today), on the back of a hand, on the wrist, or locked to the head.
 - [ ] Settings screen in game for every option in `resinvr.properties`.
 - [ ] Menu world: a small scene behind the title screen instead of a flat panel.
 - [ ] Camera tool for screenshots from the hand, and a third-person spectator view on the monitor.

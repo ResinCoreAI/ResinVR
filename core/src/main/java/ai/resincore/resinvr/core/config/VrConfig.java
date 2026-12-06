@@ -15,6 +15,8 @@ import java.util.Properties;
 /** Player settings, stored as config/resinvr.properties in the game folder. */
 public final class VrConfig {
     public enum Mirror { SIDE_BY_SIDE, LEFT_EYE, RIGHT_EYE }
+    /** How hands look in first person: arms in the player's skin, or simple controller shapes. */
+    public enum Hands { ARMS, CONTROLLERS }
 
     /** Start in VR when a headset is found. The launcher's -Dresinvr.start overrides this. */
     public boolean startInVr = true;
@@ -26,6 +28,7 @@ public final class VrConfig {
     public float deadzone = 0.2f;
     public double worldScale = 1.0;
     public Mirror mirror = Mirror.LEFT_EYE;
+    public Hands hands = Hands.ARMS;
     /** Distance of menus in front of the player, meters. */
     public double menuDistance = 1.6;
 
@@ -46,14 +49,8 @@ public final class VrConfig {
                 c.deadzone = (float) num(p, "deadzone", c.deadzone, 0, 0.9);
                 c.worldScale = num(p, "worldScale", c.worldScale, 0.05, 20);
                 c.menuDistance = num(p, "menuDistance", c.menuDistance, 0.5, 5);
-                String m = p.getProperty("mirror");
-                if (m != null) {
-                    try {
-                        c.mirror = Mirror.valueOf(m.trim().toUpperCase(Locale.ROOT));
-                    } catch (IllegalArgumentException ignored) {
-                        Log.warn("Unknown mirror mode '" + m + "', using " + c.mirror);
-                    }
-                }
+                c.mirror = choice(p, "mirror", Mirror.class, c.mirror);
+                c.hands = choice(p, "hands", Hands.class, c.hands);
             } catch (IOException | RuntimeException e) {
                 Log.warn("Could not read " + file + ", using defaults", e);
             }
@@ -75,6 +72,7 @@ public final class VrConfig {
         p.setProperty("worldScale", Double.toString(worldScale));
         p.setProperty("menuDistance", Double.toString(menuDistance));
         p.setProperty("mirror", mirror.name().toLowerCase(Locale.ROOT));
+        p.setProperty("hands", hands.name().toLowerCase(Locale.ROOT));
         try {
             Files.createDirectories(file.getParent());
             try (OutputStream out = Files.newOutputStream(file)) {
@@ -82,6 +80,17 @@ public final class VrConfig {
             }
         } catch (IOException e) {
             Log.warn("Could not save " + file, e);
+        }
+    }
+
+    private static <E extends Enum<E>> E choice(Properties p, String key, Class<E> type, E def) {
+        String v = p.getProperty(key);
+        if (v == null) return def;
+        try {
+            return Enum.valueOf(type, v.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            Log.warn("Unknown " + key + " '" + v + "', using " + def.name().toLowerCase(Locale.ROOT));
+            return def;
         }
     }
 

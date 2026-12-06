@@ -36,7 +36,9 @@ final class GlCompositor {
             + "in vec2 vUv;\nin vec4 vColor;\n"
             + "uniform sampler2D uTexture;\nuniform int uTextured;\n"
             + "out vec4 fragColor;\n"
-            + "void main() { fragColor = uTextured != 0 ? texture(uTexture, vUv) * vColor : vColor; }\n";
+            // Fully see-through pixels (empty parts of a skin's sleeve layer) leave color and depth alone.
+            + "void main() { vec4 c = uTextured != 0 ? texture(uTexture, vUv) * vColor : vColor;\n"
+            + "  if (c.a < 0.004) discard;\n  fragColor = c; }\n";
 
     private int program;
     private int uMatrix;
@@ -307,6 +309,27 @@ final class GlCompositor {
         }
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, vertexCount);
         vertexCount = 0;
+    }
+
+    /**
+     * Like {@link #draw} with ordinary alpha blending, but samples {@code texture} with nearest
+     * filtering (crisp skin pixels). The texture's own filter settings are put back afterwards.
+     */
+    void drawPixelated(Matrix4f matrix, int texture, int depthFunc) {
+        if (vertexCount == 0) return;
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+        int min = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER);
+        int mag = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        try {
+            draw(matrix, texture, false, depthFunc);
+        } finally {
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, min);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, mag);
+        }
     }
 
     void discard() { vertexCount = 0; }

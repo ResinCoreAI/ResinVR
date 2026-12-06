@@ -3,6 +3,7 @@
 package ai.resincore.resinvr.mc;
 
 import ai.resincore.resinvr.core.VrSession;
+import ai.resincore.resinvr.core.body.SkinArm;
 import ai.resincore.resinvr.core.config.VrConfig;
 import ai.resincore.resinvr.core.math.Pose;
 import ai.resincore.resinvr.core.math.Quat;
@@ -280,19 +281,38 @@ public final class StereoRenderer {
     }
 
     private void drawControllers(VrSession s, Vec3 eyeOffset, Matrix4f matrix) {
+        McCompat.Skin skin = client.config().hands == VrConfig.Hands.ARMS ? McCompat.playerSkin(Minecraft.getInstance()) : null;
         for (Hand hand : Hand.values()) {
             ControllerState c = s.controller(hand);
             if (!c.active) continue;
             Pose grip = s.grip(hand);
-            int color = hand == Hand.LEFT ? 0xFF3D7BD9 : 0xFFE0802A;
-            cube(grip.position.sub(eyeOffset), grip.orientation, 0.025, 0.02, 0.07, color);
+            Pose local = new Pose(grip.position.sub(eyeOffset), grip.orientation);
+            if (skin != null) {
+                // Base layer first, then the slightly larger sleeve layer around it.
+                arm(SkinArm.faces(hand, skin.slim(), false, local, 1));
+                arm(SkinArm.faces(hand, skin.slim(), true, local, 1));
+            } else {
+                int color = hand == Hand.LEFT ? 0xFF3D7BD9 : 0xFFE0802A;
+                cube(local.position, local.orientation, 0.025, 0.02, 0.07, color);
+            }
         }
+        if (skin != null) gl.drawPixelated(matrix, skin.texture(), McCompat.depthFunc());
         ControllerPointer p = client.pointer();
         if (p.hasLaser()) {
             ribbon(p.laserStart().sub(eyeOffset), p.laserEnd().sub(eyeOffset), 0.0025, 0xC0FFD9A0);
             cube(p.laserEnd().sub(eyeOffset), Quat.IDENTITY, 0.012, 0.012, 0.012, 0xFFFFFFFF);
         }
         gl.draw(matrix, 0, false, McCompat.depthFunc());
+    }
+
+    private void arm(java.util.List<SkinArm.Face> faces) {
+        for (SkinArm.Face f : faces) {
+            int color = shadeColor(0xFFFFFFFF, f.shade);
+            for (int k : new int[] {0, 1, 2, 0, 2, 3}) {
+                Vec3 p = f.corners[k];
+                gl.vertex(p.x, p.y, p.z, f.u[k], f.v[k], color);
+            }
+        }
     }
 
     private void cube(Vec3 center, Quat rot, double hx, double hy, double hz, int argb) {

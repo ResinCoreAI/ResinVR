@@ -54,9 +54,12 @@ Fabric (and Quilt): Minecraft 1.21 / 1.21.1, 1.21.4, 1.21.5, 1.21.6 - 1.21.8, 1.
 NeoForge's loader). Forge 1.21.1 is written but not built yet. Meta Quest (standalone) through the
 Resin Launcher Quest app. On 26.x VR needs the OpenGL renderer (chosen automatically when VR is on).
 Stereo rendering, head tracking, controller movement, turning, buttons and pointing, menus and the
-HUD as panels in the world. Tested with the desktop preview; not yet on a headset.
+HUD as panels in the world, and first-person arms in the player's own skin (wide or slim, with sleeves)
+that follow the controllers. Tested with the desktop preview; not yet on a headset.
 
 ![Desktop preview in a 1.21.1 world](docs/screenshots/fabric-1.21.1-2-turned.png)
+
+![Skin arms at the controllers in a 1.21.8 world](docs/screenshots/fabric-1.21.8-2-arms.png)
 
 ![Desktop preview in a 1.21.8 world with the inventory open](docs/screenshots/fabric-1.21.8-3-inventory.png)
 

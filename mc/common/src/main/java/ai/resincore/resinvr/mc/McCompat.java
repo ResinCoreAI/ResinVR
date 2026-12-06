@@ -227,6 +227,34 @@ public final class McCompat {
         //#endif
     }
 
+    // ---------------------------------------------------------------- player skin
+
+    /** The local player's skin: its GL texture name and whether it uses the slim (3-pixel) arms. */
+    public record Skin(int texture, boolean slim) {}
+
+    /** The local player's skin, or null when there is no player or its texture is not on the GPU yet. */
+    public static Skin playerSkin(Minecraft mc) {
+        if (mc.player == null) return null;
+        try {
+            var skin = mc.player.getSkin();
+            //#if MC >= 1.21.9
+            var location = skin.body().texturePath();
+            //#else
+            var location = skin.texture();
+            //#endif
+            var texture = mc.getTextureManager().getTexture(location);
+            //#if MC >= 1.21.5
+            int id = texture.getTexture() instanceof GlTexture gl ? gl.glId() : 0;
+            //#else
+            int id = texture.getId();
+            //#endif
+            // Both versions' model enums name the slim model SLIM.
+            return id == 0 ? null : new Skin(id, "SLIM".equals(skin.model().name()));
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     // ---------------------------------------------------------------- projection and depth
 
     public static float depthFar(Minecraft mc) {
