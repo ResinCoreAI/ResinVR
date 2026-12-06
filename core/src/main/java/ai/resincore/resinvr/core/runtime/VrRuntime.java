@@ -39,6 +39,15 @@ public interface VrRuntime {
 
     void stop();
 
+    /**
+     * Vibrates a controller once. Pulses asked for between frames are sent with the next frame;
+     * a newer pulse for the same hand replaces one not yet sent.
+     *
+     * @param seconds   how long
+     * @param amplitude strength, 0..1
+     */
+    default void vibrate(Hand hand, double seconds, float amplitude) {}
+
     /** Simulated head input, used by the desktop preview only. */
     default void addLook(double yawRadians, double pitchRadians) {}
 }

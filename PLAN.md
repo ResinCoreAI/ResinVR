@@ -230,14 +230,19 @@ Interaction (room scale)
       hand, so the gesture never uses the other hand's item (a block, food), works with the shield
       in either hand, and leaves the controller's use button as it was. `shieldGesture=false` turns
       it off. Limits to tune on a headset.
-- [ ] Shield haptics: a short pulse when the shield comes up and a firm one when it stops a hit.
+- [x] Shield haptics: a light tap when the shield comes up and a firm pulse in the shield hand
+      when it stops a hit, also when the shield was raised with the button. A stopped hit is told
+      by the shield's block sound at the player (sent by every version, as an entity event before
+      1.21.5 and as a sound after), so it needs nothing on the server.
 - [ ] Two-handed bow: draw by pulling the string hand back from the bow hand, aim along the arrow.
 - [ ] Eat and drink by bringing food to the mouth. Use items by touching them to blocks
       (buttons, levers, doors, note blocks).
 - [ ] Climbing ladders and vines by grabbing. Swimming by arm strokes. Rowing boats with the arms.
 - [ ] Real crouch and jump (head height) with calibration of the player's height.
 - [ ] Backpack: reach over a shoulder to swap items. Touch the hotbar on the wrist or hip.
-- [ ] Haptics (OpenXR haptic output) on hits, block breaks, bow draw and damage.
+- [ ] Haptics on hits, block breaks, bow draw and damage. The output is in place: an OpenXR
+      vibration action on every controller profile, `VrSession.vibrate`, and `haptics=0..1` in
+      `resinvr.properties` for strength (0 turns it off); the desktop preview logs each pulse.
 
 Movement and comfort
 - [ ] Smooth movement along the head or the controller, teleport with an arc (only when the

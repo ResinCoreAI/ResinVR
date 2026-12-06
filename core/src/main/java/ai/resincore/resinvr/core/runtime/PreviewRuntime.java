@@ -43,6 +43,13 @@ public final class PreviewRuntime implements VrRuntime {
 
     @Override public void start() { running = true; }
 
+    /** There are no controllers to vibrate; the pulse is logged so tests can see it. */
+    @Override
+    public void vibrate(Hand hand, double seconds, float amplitude) {
+        ai.resincore.resinvr.core.Log.info(String.format(java.util.Locale.ROOT,
+                "Preview haptic pulse: %s hand, %.2f s, strength %.2f", hand, seconds, amplitude));
+    }
+
     /**
      * Holds one simulated hand in a test pose with the fist pointing ahead: up in front of the
      * chest as when blocking with a shield, or down at the hip. A null hand ends it.

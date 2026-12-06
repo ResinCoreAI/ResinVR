@@ -232,6 +232,13 @@ public final class VrSession {
     }
 
     /** Turns the room, for example from the preview's mouse look. Positive = left. */
+    /** Vibrates a controller, scaled by the haptics setting; nothing happens outside VR or with haptics off. */
+    public void vibrate(Hand hand, double seconds, float amplitude) {
+        float strength = Math.max(0, Math.min(1, amplitude * config.haptics));
+        if (runtime == null || strength <= 0 || seconds <= 0) return;
+        runtime.vibrate(hand, seconds, strength);
+    }
+
     public void turn(double radians) {
         if (frame != null) space.turn(radians, frame.head.position);
     }

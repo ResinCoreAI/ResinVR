@@ -10,6 +10,7 @@ import ai.resincore.resinvr.core.math.Vec3;
 import ai.resincore.resinvr.core.runtime.ControllerState;
 import ai.resincore.resinvr.core.runtime.EyeView;
 import ai.resincore.resinvr.core.runtime.FrameInfo;
+import ai.resincore.resinvr.core.runtime.Hand;
 import ai.resincore.resinvr.core.runtime.VrException;
 import ai.resincore.resinvr.core.runtime.VrRuntime;
 import org.lwjgl.PointerBuffer;
@@ -77,6 +78,9 @@ public final class OpenXrRuntime implements VrRuntime {
     private XrSession session;
     private XrSpace playSpace;
     private OpenXrInput input;
+    /** Pulses waiting for the next frame, per hand (0 = left): duration in nanoseconds, 0 for none. */
+    private final long[] pulseNanos = new long[2];
+    private final float[] pulseAmplitude = new float[2];
     private final Swapchain[] swapchains = new Swapchain[2];
     private XrView.Buffer views;
     private XrEventDataBuffer eventBuffer;
@@ -307,8 +311,36 @@ public final class OpenXrRuntime implements VrRuntime {
                 input.sync(stack);
                 left = input.read(stack, 0, playSpace, predictedDisplayTime);
                 right = input.read(stack, 1, playSpace, predictedDisplayTime);
+                sendPulses(stack);
             }
             return new FrameInfo(frameShouldRender, lastHead, lastEyes, left, right);
+        }
+    }
+
+    @Override
+    public void vibrate(Hand hand, double seconds, float amplitude) {
+        int i = hand == Hand.LEFT ? 0 : 1;
+        synchronized (pulseNanos) {
+            pulseNanos[i] = Math.max(1L, (long) (seconds * 1e9));
+            pulseAmplitude[i] = Math.max(0, Math.min(1, amplitude));
+        }
+    }
+
+    private void sendPulses(MemoryStack stack) {
+        for (int i = 0; i < 2; i++) {
+            long nanos;
+            float amplitude;
+            synchronized (pulseNanos) {
+                nanos = pulseNanos[i];
+                amplitude = pulseAmplitude[i];
+                pulseNanos[i] = 0;
+            }
+            if (nanos <= 0) continue;
+            try {
+                input.vibrate(stack, i, nanos, amplitude);
+            } catch (VrException e) {
+                Log.info("Controller vibration failed: " + e.getMessage());
+            }
         }
     }
 

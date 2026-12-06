@@ -107,10 +107,13 @@ public final class TestDriver {
                 } else if (ticks == 25) {
                     Log.info("Test shield raised: using=" + mc.player.isUsingItem() + " blocking=" + mc.player.isBlocking());
                     shot("4-shield");
+                    hitFromTheFront(mc);
                 } else if (ticks == 30) {
                     poseHand(PreviewRuntime.TestPose.LOWERED);
                 } else if (ticks == 40) {
                     Log.info("Test shield lowered: using=" + mc.player.isUsingItem() + " blocking=" + mc.player.isBlocking());
+                    // The same hit with the shield down must hurt, and must not pulse.
+                    hitFromTheFront(mc);
                     poseHand(null);
                     next(Step.INVENTORY);
                 }
@@ -132,6 +135,32 @@ public final class TestDriver {
             default:
                 break;
         }
+    }
+
+    /**
+     * Hits the player with an explosion three blocks in front of them, in survival for the moment
+     * (creative players take no hits), so a raised shield blocks it.
+     */
+    private static void hitFromTheFront(Minecraft mc) {
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        java.util.UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p == null) return;
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            net.minecraft.world.phys.Vec3 front = p.getEyePosition().add(p.getLookAngle().scale(3));
+            net.minecraft.world.damagesource.DamageSource source =
+                    new net.minecraft.world.damagesource.DamageSource(p.damageSources().explosion(null, null).typeHolder(), front);
+            float healthBefore = p.getHealth();
+            //#if MC >= 1.21.2
+            p.hurtServer((net.minecraft.server.level.ServerLevel) p.level(), source, 4);
+            //#else
+            p.hurt(source, 4);
+            //#endif
+            Log.info("Test shield hit from the front: health " + healthBefore + " -> " + p.getHealth());
+            p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        });
     }
 
     /** Holds the simulated shield hand in a pose; null lets it go. */

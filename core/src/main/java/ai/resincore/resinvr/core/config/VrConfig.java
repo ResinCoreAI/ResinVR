@@ -31,6 +31,8 @@ public final class VrConfig {
     public Hands hands = Hands.ARMS;
     /** Block with a shield by holding it up in front, with no button. */
     public boolean shieldGesture = true;
+    /** Strength of controller vibration, 0 (off) to 1. */
+    public float haptics = 1.0f;
     /** Distance of menus in front of the player, meters. */
     public double menuDistance = 1.6;
 
@@ -54,6 +56,7 @@ public final class VrConfig {
                 c.mirror = choice(p, "mirror", Mirror.class, c.mirror);
                 c.hands = choice(p, "hands", Hands.class, c.hands);
                 c.shieldGesture = bool(p, "shieldGesture", c.shieldGesture);
+                c.haptics = (float) num(p, "haptics", c.haptics, 0, 1);
             } catch (IOException | RuntimeException e) {
                 Log.warn("Could not read " + file + ", using defaults", e);
             }
@@ -77,6 +80,7 @@ public final class VrConfig {
         p.setProperty("mirror", mirror.name().toLowerCase(Locale.ROOT));
         p.setProperty("hands", hands.name().toLowerCase(Locale.ROOT));
         p.setProperty("shieldGesture", Boolean.toString(shieldGesture));
+        p.setProperty("haptics", Float.toString(haptics));
         try {
             Files.createDirectories(file.getParent());
             try (OutputStream out = Files.newOutputStream(file)) {

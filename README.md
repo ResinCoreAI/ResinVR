@@ -56,7 +56,8 @@ Resin Launcher Quest app. On 26.x VR needs the OpenGL renderer (chosen automatic
 Stereo rendering, head tracking, controller movement, turning, buttons and pointing, menus and the
 HUD as panels in the world, and first-person arms in the player's own skin (wide or slim, with sleeves)
 that follow the controllers, holding the items in the main hand and offhand. Hold a shield up in
-front of you to block; no button needed. Tested with the desktop preview; not yet on a headset.
+front of you to block; no button needed. The controller taps when the shield comes up and kicks when it
+stops a hit. Tested with the desktop preview; not yet on a headset.
 
 ![Desktop preview in a 1.21.1 world](docs/screenshots/fabric-1.21.1-2-turned.png)
 

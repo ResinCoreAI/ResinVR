@@ -69,6 +69,11 @@ public final class ResinVrClient {
     private long statusUntil;
     private GameInput input = GameInput.none();
     private final ShieldGesture shieldGesture = new ShieldGesture();
+    private static final String SHIELD_BLOCK_SOUND = "minecraft:item.shield.block";
+    private static final double SHIELD_UP_SECONDS = 0.03;
+    private static final float SHIELD_UP_STRENGTH = 0.3f;
+    private static final double SHIELD_HIT_SECONDS = 0.12;
+    private static final float SHIELD_HIT_STRENGTH = 1.0f;
     /** The use key is held down for a shield raised by the gesture. */
     private boolean shieldHoldsUse;
     /** Ticks to wait before trying again to raise a shield the game did not raise. */
@@ -347,10 +352,26 @@ public final class ResinVrClient {
         }
         if (player.isUsingItem() && player.getUsedItemHand() == hand) {
             mc.options.keyUse.setDown(true);
+            // A light tap as the shield comes up.
+            if (!shieldHoldsUse) session.vibrate(side, SHIELD_UP_SECONDS, SHIELD_UP_STRENGTH);
             shieldHoldsUse = true;
         } else {
             dropShield(mc);
         }
+    }
+
+    /**
+     * A sound started. The shield's block sound at the player while they block means the shield
+     * just stopped a hit: a firm pulse in the hand that holds it, whether it was raised by the
+     * gesture or the button.
+     */
+    public void onSound(String id, double x, double y, double z) {
+        if (!session.isActive() || !SHIELD_BLOCK_SOUND.equals(id)) return;
+        Player player = Minecraft.getInstance().player;
+        if (player == null || !player.isBlocking()) return;
+        double dx = x - player.getX(), dy = y - player.getY(), dz = z - player.getZ();
+        if (dx * dx + dy * dy + dz * dz > 4) return;
+        session.vibrate(controllerFor(player, player.getUsedItemHand()), SHIELD_HIT_SECONDS, SHIELD_HIT_STRENGTH);
     }
 
     /** Lets go of the use key if the shield gesture held it, unless the use button is down. */

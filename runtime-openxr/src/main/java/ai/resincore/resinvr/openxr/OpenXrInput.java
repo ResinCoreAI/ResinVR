@@ -19,6 +19,9 @@ import org.lwjgl.openxr.XrActionStateVector2f;
 import org.lwjgl.openxr.XrActionSuggestedBinding;
 import org.lwjgl.openxr.XrActionsSyncInfo;
 import org.lwjgl.openxr.XrActiveActionSet;
+import org.lwjgl.openxr.XrHapticActionInfo;
+import org.lwjgl.openxr.XrHapticBaseHeader;
+import org.lwjgl.openxr.XrHapticVibration;
 import org.lwjgl.openxr.XrInstance;
 import org.lwjgl.openxr.XrInteractionProfileSuggestedBinding;
 import org.lwjgl.openxr.XrSession;
@@ -54,6 +57,7 @@ final class OpenXrInput {
     private final XrAction secondary;
     private final XrAction stickClick;
     private final XrAction menu;
+    private final XrAction haptic;
     private final XrSpace[] aimSpaces = new XrSpace[2];
     private final XrSpace[] gripSpaces = new XrSpace[2];
 
@@ -78,6 +82,7 @@ final class OpenXrInput {
         secondary = action(stack, "secondary", "Sneak / recenter", XR_ACTION_TYPE_BOOLEAN_INPUT);
         stickClick = action(stack, "thumbstick_click", "Sprint", XR_ACTION_TYPE_BOOLEAN_INPUT);
         menu = action(stack, "menu", "Pause", XR_ACTION_TYPE_BOOLEAN_INPUT);
+        haptic = action(stack, "haptic", "Vibration", XR_ACTION_TYPE_VIBRATION_OUTPUT);
 
         suggestBindings(stack);
 
@@ -129,6 +134,7 @@ final class OpenXrInput {
         both(simple, grip, "/input/grip/pose");
         both(simple, trigger, "/input/select/click");
         both(simple, menu, "/input/menu/click");
+        both(simple, haptic, "/output/haptic");
         suggest(stack, "/interaction_profiles/khr/simple_controller", simple);
 
         List<Bind> touch = new ArrayList<Bind>();
@@ -143,6 +149,7 @@ final class OpenXrInput {
         touch.add(new Bind(primary, r + "/input/a/click"));
         touch.add(new Bind(secondary, r + "/input/b/click"));
         touch.add(new Bind(menu, l + "/input/menu/click"));
+        both(touch, haptic, "/output/haptic");
         suggest(stack, "/interaction_profiles/oculus/touch_controller", touch);
 
         List<Bind> index = new ArrayList<Bind>();
@@ -156,6 +163,7 @@ final class OpenXrInput {
         index.add(new Bind(menu, l + "/input/b/click"));
         index.add(new Bind(primary, r + "/input/a/click"));
         index.add(new Bind(secondary, r + "/input/b/click"));
+        both(index, haptic, "/output/haptic");
         suggest(stack, "/interaction_profiles/valve/index_controller", index);
 
         List<Bind> vive = new ArrayList<Bind>();
@@ -168,6 +176,7 @@ final class OpenXrInput {
         vive.add(new Bind(primary, r + "/input/trackpad/click"));
         vive.add(new Bind(menu, l + "/input/menu/click"));
         vive.add(new Bind(secondary, r + "/input/menu/click"));
+        both(vive, haptic, "/output/haptic");
         suggest(stack, "/interaction_profiles/htc/vive_controller", vive);
 
         List<Bind> wmr = new ArrayList<Bind>();
@@ -181,6 +190,7 @@ final class OpenXrInput {
         wmr.add(new Bind(primary, r + "/input/trackpad/click"));
         wmr.add(new Bind(menu, l + "/input/menu/click"));
         wmr.add(new Bind(secondary, r + "/input/menu/click"));
+        both(wmr, haptic, "/output/haptic");
         suggest(stack, "/interaction_profiles/microsoft/motion_controller", wmr);
     }
 
@@ -233,6 +243,18 @@ final class OpenXrInput {
                 floatState(stack, trigger, sub), floatState(stack, squeeze, sub), sx, sy,
                 boolState(stack, primary, sub), boolState(stack, secondary, sub),
                 boolState(stack, stickClick, sub), boolState(stack, menu, sub));
+    }
+
+    /**
+     * One vibration pulse on a hand's controller; the runtime picks the frequency.
+     *
+     * @param hand 0 = left, 1 = right
+     */
+    void vibrate(MemoryStack stack, int hand, long nanos, float amplitude) throws VrException {
+        XrHapticVibration vibration = XrHapticVibration.calloc(stack).type$Default()
+                .duration(nanos).frequency(XR_FREQUENCY_UNSPECIFIED).amplitude(amplitude);
+        XrHapticActionInfo info = XrHapticActionInfo.calloc(stack).type$Default().action(haptic).subactionPath(handPaths[hand]);
+        check(xrApplyHapticFeedback(session, info, XrHapticBaseHeader.create(vibration.address())), "xrApplyHapticFeedback");
     }
 
     private Pose locate(MemoryStack stack, XrSpace space, XrSpace base, long time) throws VrException {
