@@ -8,6 +8,12 @@ licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only).
 - No headset? `-Dresinvr.preview=true` opens the desktop preview: the same VR renderer with a
   simulated head moved by the mouse and both eyes side by side.
 
+- Versions (2.0.0): Fabric and Quilt 1.21 - 26.3, NeoForge 1.21 - 1.21.11. Tested with the desktop
+  preview on each; not yet on a real headset.
+- Resin VR 1.x, the earlier build based on Vivecraft (Forge, Minecraft 1.18.2 - 1.20.x), now lives at
+  [ResinCoreAI/ResinVR-Vivecraft](https://github.com/ResinCoreAI/ResinVR-Vivecraft). This repository
+  shares no code with it.
+
 See [PLAN.md](PLAN.md) for the design and the road to every version and loader.
 
 ## Controls (default)
