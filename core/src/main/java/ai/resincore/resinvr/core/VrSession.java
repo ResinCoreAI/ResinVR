@@ -231,6 +231,9 @@ public final class VrSession {
         return in;
     }
 
+    /** Whether a controller's use control is down, as of the last {@link #pollInput}. */
+    public boolean useHeld(Hand hand) { return runtime != null && mapper.useHeld(hand); }
+
     /** Turns the room, for example from the preview's mouse look. Positive = left. */
     /** Vibrates a controller, scaled by the haptics setting; nothing happens outside VR or with haptics off. */
     public void vibrate(Hand hand, double seconds, float amplitude) {

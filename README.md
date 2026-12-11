@@ -37,6 +37,16 @@ Comfort: snap turning is the default (`smoothTurn=true` for smooth), the view na
 moves you (`comfortVignette`, 0 to 1), the HUD stays put until you turn, and the game's frame caps,
 pause on lost focus and screen-warp effects are off while you play in a headset.
 
+## Vivecraft add-ons
+
+ResinVR answers to Vivecraft's mod id (`provides` on Fabric/Quilt, a second `vivecraft` mod entry on
+NeoForge) and ships Vivecraft's public mod API (`org.vivecraft.api`, Vivecraft 1.3+), backed by
+ResinVR's own head and controller tracking. Add-ons written against that API load and run with
+ResinVR. What ResinVR can't do yet (other players' poses, the VR keyboard, body trackers) answers
+safely and writes one line to the log. Add-ons that reach into Vivecraft's internal classes still
+need Vivecraft for those parts; the log says so. Details: [docs/vivecraft-compat.md](docs/vivecraft-compat.md).
+Real Vivecraft and ResinVR can't be installed together.
+
 ## Launcher
 
 The ResinCraft launcher passes `-Dresinvr.start=true|false` in VR mode; ResinVR honors it.

@@ -37,6 +37,11 @@ public final class InputMapper {
     }
 
     /** @param seconds time since the last call, for smooth turning */
+    /** Whether a controller's own use control (left trigger, right grip) is down after the last {@link #map}. */
+    public boolean useHeld(ai.resincore.resinvr.core.runtime.Hand hand) {
+        return hand == ai.resincore.resinvr.core.runtime.Hand.LEFT ? leftTrigger : rightGrip;
+    }
+
     public GameInput map(ControllerState left, ControllerState right, double seconds) {
         EnumSet<Action> now = EnumSet.noneOf(Action.class);
         EnumSet<Action> pressed = EnumSet.noneOf(Action.class);

@@ -20,6 +20,12 @@ public abstract class MinecraftMixin {
         if (vr != null) vr.onTick();
     }
 
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void resinvr$tickEnd(CallbackInfo ci) {
+        ResinVrClient vr = ResinVrClient.get();
+        if (vr != null) vr.onTickEnd();
+    }
+
     //#if MC >= 26.2
     @Inject(method = "close", at = @At("HEAD"))
     //#else

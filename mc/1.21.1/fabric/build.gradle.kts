@@ -61,7 +61,8 @@ dependencies {
             "org.ow2.asm:asm-tree:9.10.1", "org.ow2.asm:asm-util:9.10.1", "org.quiltmc:quilt-config:1.3.3",
             "io.github.llamalad7:mixinextras-fabric:0.5.5").forEach { implementation(it) }
     } else {
-        modImplementation("net.fabricmc:fabric-loader:0.16.14")
+        // -Presinvr.fabricLoader=<version> runs on a newer loader, for add-ons that need one (the jar still asks for >=0.15).
+        modImplementation("net.fabricmc:fabric-loader:${providers.gradleProperty("resinvr.fabricLoader").getOrElse("0.16.14")}")
     }
 
     implementation(project(":core"))

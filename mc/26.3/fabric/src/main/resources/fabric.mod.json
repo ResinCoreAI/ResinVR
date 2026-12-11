@@ -17,6 +17,7 @@
   "mixins": [
     { "config": "resinvr.mixins.json", "environment": "client" }
   ],
+  "provides": ["vivecraft"],
   "depends": {
     "fabricloader": ">=0.18.0",
     "minecraft": "~26.3",

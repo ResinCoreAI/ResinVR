@@ -12,7 +12,10 @@ the oldest Minecraft version each one supports up to the newest.
   - the OpenXR specification (Khronos) and, for an OpenVR fallback, the OpenVR headers (Valve),
   - LWJGL's OpenXR / OpenVR / OpenGL bindings,
   - the loaders' own documentation (Fabric, Quilt, Forge, NeoForge),
-  - Minecraft itself through the official Mojang mappings / Parchment / Yarn / MCP names.
+  - Minecraft itself through the official Mojang mappings / Parchment / Yarn / MCP names,
+  - for the Vivecraft add-on API only (`org.vivecraft.api`): Vivecraft's public API documentation
+    (https://vivecraft.github.io/javadoc/ and the Mod API wiki pages). Add-ons are tested as black
+    boxes: installed and run, never read. See docs/vivecraft-compat.md.
 - **One contributor.** Every commit is authored and committed as
   `Puirkle <100525881+Puirkle@users.noreply.github.com>`, without trailers.
 - **License.** AGPL-3.0-only. Every source file starts with

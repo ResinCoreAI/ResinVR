@@ -13,6 +13,19 @@ description = '''
 Play Minecraft in virtual reality with any OpenXR headset. Client side; install it on the server too for the full feature set.
 '''
 
+# Resin VR also answers to Vivecraft's mod id, so add-ons made for Vivecraft's public API load with it
+# (the API lives in org.vivecraft.api inside this jar). The version follows Vivecraft's own numbering,
+# "<Minecraft>-<Vivecraft>", so add-ons' version ranges for Vivecraft 1.3 accept it.
+[[mods]]
+modId = "vivecraft"
+version = "26.1-1.3.99-resinvr"
+displayName = "Vivecraft API (provided by ResinVR)"
+authors = "Puirkle"
+logoFile = "assets/resinvr/icon.png"
+description = '''
+Not Vivecraft: ResinVR's stand-in for the Vivecraft mod API, so Vivecraft add-ons run with ResinVR.
+'''
+
 [[mixins]]
 config = "resinvr.mixins.json"
 
@@ -27,5 +40,12 @@ side = "BOTH"
 modId = "minecraft"
 type = "required"
 versionRange = "[26.1,26.2)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.vivecraft]]
+modId = "resinvr"
+type = "required"
+versionRange = "[0,)"
 ordering = "NONE"
 side = "BOTH"

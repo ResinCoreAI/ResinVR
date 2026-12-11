@@ -36,6 +36,8 @@ public final class TestDriver {
 
     TestDriver(ResinVrClient client) {
         this.client = client;
+        // Uses the Vivecraft API like an add-on, before the game loop starts as add-ons must.
+        if (enabled) ai.resincore.resinvr.mc.vivecraft.ApiSelfTest.register();
     }
 
     public static boolean hiddenWindow() {
@@ -87,6 +89,7 @@ public final class TestDriver {
                     });
                 } else if (ticks > 200) {
                     report("in world");
+                    ai.resincore.resinvr.mc.vivecraft.ApiSelfTest.report("in world");
                     shot("1-world");
                     next(Step.TURN);
                 }
@@ -97,6 +100,7 @@ public final class TestDriver {
                     client.session().runtime().addLook(Math.toRadians(-2), Math.toRadians(-0.8));
                 } else if (ticks > 45) {
                     report("after turning");
+                    ai.resincore.resinvr.mc.vivecraft.ApiSelfTest.report("after turning");
                     shot("2-turned");
                     next(Step.SHIELD);
                 }

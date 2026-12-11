@@ -16,6 +16,7 @@ import ai.resincore.resinvr.core.runtime.FrameInfo;
 import ai.resincore.resinvr.core.runtime.Hand;
 import ai.resincore.resinvr.core.runtime.RuntimeProvider;
 import ai.resincore.resinvr.mc.mixin.KeyMappingAccessor;
+import ai.resincore.resinvr.mc.vivecraft.ClientBridge;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
@@ -47,6 +48,7 @@ import org.joml.Matrix4f;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
+import java.util.EnumSet;
 import java.util.Set;
 
 /**
@@ -85,6 +87,8 @@ public final class ResinVrClient {
     private static final float SHIELD_HIT_STRENGTH = 1.0f;
     /** The use key is held down for a shield raised by the gesture. */
     private boolean shieldHoldsUse;
+    /** The use key is held down for a Vivecraft add-on's item-in-use tracker. */
+    private boolean addonHoldsUse;
     /** Ticks to wait before trying again to raise a shield the game did not raise. */
     private int shieldRetry;
     private Player lastPlayer;
@@ -104,6 +108,8 @@ public final class ResinVrClient {
         if (instance != null) return;
         instance = new ResinVrClient(configDir);
         for (RuntimeProvider p : providers) instance.session.addProvider(p);
+        // Vivecraft add-ons find their API here (Resin VR provides the mod id "vivecraft").
+        ClientBridge.INSTANCE.attach();
         Log.info("ResinVR loaded (Minecraft " + McCompat.versionName() + "). F7 toggles VR.");
     }
 
@@ -276,6 +282,7 @@ public final class ResinVrClient {
         }
         frameStarted = true;
         syncPlayerRotation(mc);
+        ClientBridge.INSTANCE.onFrame();
     }
 
     /** GameRenderer.render, before anything is drawn (from 26.1 on: just before the first clear). */
@@ -363,6 +370,7 @@ public final class ResinVrClient {
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
         test.onTick();
+        ClientBridge.INSTANCE.onTickStart();
         boolean f7 = McCompat.isF7Down(mc);
         if (f7 && !f7Down && McCompat.screen(mc) == null) {
             if (session.isActive()) stop("F7 pressed");
@@ -377,6 +385,7 @@ public final class ResinVrClient {
         }
         input = session.pollInput();
         trackMotion(mc);
+        Set<Hand> claimed = ClientBridge.INSTANCE.onTickInput(McCompat.screen(mc) != null);
         if (McCompat.screen(mc) != null) {
             // Menus: the right trigger clicks where the laser points.
             pointer.handleMenuInput(input);
@@ -384,8 +393,43 @@ public final class ResinVrClient {
             dropShield(mc);
             return;
         }
+        input = withoutClaimedUse(mc, input, claimed);
         applyKeys(mc);
         applyShieldGesture(mc);
+        applyAddonItemInUse(mc);
+    }
+
+    /** Minecraft.tick, at its end. */
+    public void onTickEnd() {
+        ClientBridge.INSTANCE.onTickEnd();
+    }
+
+    /**
+     * A Vivecraft add-on's interact module took a controller's use control: that press must not also
+     * use the held item. Use stays when another controller holds it down.
+     */
+    private GameInput withoutClaimedUse(Minecraft mc, GameInput in, Set<Hand> claimed) {
+        if (claimed.isEmpty()) return in;
+        boolean freeUse = false;
+        for (Hand h : Hand.values()) freeUse |= session.useHeld(h) && !claimed.contains(h);
+        if (freeUse || !in.held.contains(Action.USE) && !in.pressed.contains(Action.USE)) return in;
+        Set<Action> held = EnumSet.copyOf(in.held);
+        Set<Action> pressed = in.pressed.isEmpty() ? EnumSet.noneOf(Action.class) : EnumSet.copyOf(in.pressed);
+        held.remove(Action.USE);
+        pressed.remove(Action.USE);
+        if (!shieldHoldsUse && !addonHoldsUse) mc.options.keyUse.setDown(false);
+        return new GameInput(in.forward, in.strafe, in.turn, held, pressed, in.released);
+    }
+
+    /** Holds the use key down while a Vivecraft add-on's item-in-use tracker asks for it. */
+    private void applyAddonItemInUse(Minecraft mc) {
+        if (ClientBridge.INSTANCE.itemInUse()) {
+            mc.options.keyUse.setDown(true);
+            addonHoldsUse = true;
+        } else if (addonHoldsUse) {
+            addonHoldsUse = false;
+            if (!input.held.contains(Action.USE) && !shieldHoldsUse) mc.options.keyUse.setDown(false);
+        }
     }
 
     /**
@@ -444,7 +488,7 @@ public final class ResinVrClient {
         shieldRetry = 0;
         if (!shieldHoldsUse) return;
         shieldHoldsUse = false;
-        if (!input.held.contains(Action.USE)) mc.options.keyUse.setDown(false);
+        if (!input.held.contains(Action.USE) && !addonHoldsUse) mc.options.keyUse.setDown(false);
     }
 
     /** The hand holding something that blocks, the main hand first; null if neither does. */
@@ -471,7 +515,7 @@ public final class ResinVrClient {
     }
 
     /** The controller whose drawn hand holds a game hand's item: the main hand is on the player's main arm. */
-    static Hand controllerFor(Player player, InteractionHand hand) {
+    public static Hand controllerFor(Player player, InteractionHand hand) {
         HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
         return arm == HumanoidArm.RIGHT ? Hand.RIGHT : Hand.LEFT;
     }

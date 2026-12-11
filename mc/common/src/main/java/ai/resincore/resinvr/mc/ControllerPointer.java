@@ -49,6 +49,7 @@ public final class ControllerPointer {
 
     /** GameRenderer.pick (Minecraft.pick from 26.1 on): replaces the head's crosshair target with what the right controller points at. */
     public void pick(float partialTick) {
+        ai.resincore.resinvr.mc.vivecraft.ClientBridge.INSTANCE.setPartialTick(partialTick);
         laser = false;
         if (!client.isActive() || !client.session().shouldRender()) return;
         Minecraft mc = Minecraft.getInstance();
