@@ -13,7 +13,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.DeltaTracker;
 //#endif
 import net.minecraft.client.Minecraft;
+//#if MC >= 1.20
 import net.minecraft.client.gui.GuiGraphics;
+//#endif
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.PostChain;
@@ -48,6 +50,11 @@ public abstract class GameRendererMixin {
     //#else
     private void resinvr$endFrame(float partialTick, long nanos, boolean renderLevel, CallbackInfo ci) {
     //#endif
+        //#if MC < 1.19.4
+        // Before 1.19.4 nothing in this method follows the GUI, so the status line goes on top here,
+        // before the frame (and with it the GUI panel) is finished.
+        drawStatus(new PoseStack());
+        //#endif
         ResinVrClient vr = ResinVrClient.get();
         if (vr != null) vr.onRenderEnd();
     }
@@ -134,7 +141,7 @@ public abstract class GameRendererMixin {
         drawStatus(graphics);
         return graphics;
     }
-    //#else
+    //#elif MC >= 1.20
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;flush()V"))
     //#if MC >= 1.21
     private void resinvr$status(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci, @Local GuiGraphics graphics) {
@@ -143,8 +150,17 @@ public abstract class GameRendererMixin {
     //#endif
         drawStatus(graphics);
     }
+    //#elif MC >= 1.19.4
+    // Before 1.20 the GUI draws straight onto a PoseStack; the toasts are drawn last.
+    @ModifyArg(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/components/toasts/ToastComponent;render(Lcom/mojang/blaze3d/vertex/PoseStack;)V"))
+    private PoseStack resinvr$status(PoseStack pose) {
+        drawStatus(pose);
+        return pose;
+    }
     //#endif
 
+    //#if MC >= 1.20
     private static void drawStatus(GuiGraphics graphics) {
         ResinVrClient vr = ResinVrClient.get();
         String line = vr == null ? null : vr.statusLine();
@@ -155,6 +171,23 @@ public abstract class GameRendererMixin {
         graphics.fill(0, 0, graphics.guiWidth(), 6 + lines * 9, 0xA0000000);
         graphics.drawWordWrap(mc.font, FormattedText.of(line), 4, 4, width, 0xFFFFD27A);
     }
+    //#else
+    private static void drawStatus(PoseStack pose) {
+        ResinVrClient vr = ResinVrClient.get();
+        String line = vr == null ? null : vr.statusLine();
+        if (line == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        int guiWidth = mc.getWindow().getGuiScaledWidth();
+        int width = guiWidth - 8;
+        int lines = mc.font.split(FormattedText.of(line), width).size();
+        net.minecraft.client.gui.GuiComponent.fill(pose, 0, 0, guiWidth, 6 + lines * 9, 0xA0000000);
+        //#if MC >= 1.19.4
+        mc.font.drawWordWrap(pose, FormattedText.of(line), 4, 4, width, 0xFFFFD27A);
+        //#else
+        mc.font.drawWordWrap(FormattedText.of(line), 4, 4, width, 0xFFFFD27A);
+        //#endif
+    }
+    //#endif
 
     //#if MC >= 1.21.5
     /**

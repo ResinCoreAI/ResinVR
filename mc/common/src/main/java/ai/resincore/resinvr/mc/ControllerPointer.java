@@ -88,7 +88,11 @@ public final class ControllerPointer {
         } else if (block.getType() != HitResult.Type.MISS && block.getLocation().distanceToSqr(eye) <= blockRange * blockRange) {
             result = block;
         } else {
+            //#if MC >= 1.19.4
             result = BlockHitResult.miss(end, nearest(dir), BlockPos.containing(end));
+            //#else
+            result = BlockHitResult.miss(end, nearest(dir), new BlockPos(end));
+            //#endif
         }
         mc.hitResult = result;
         mc.crosshairPickEntity = result instanceof EntityHitResult ? ((EntityHitResult) result).getEntity() : null;

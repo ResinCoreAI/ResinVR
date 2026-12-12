@@ -18,7 +18,9 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+//#if MC >= 1.19.4
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+//#endif
 
 /**
  * Hands-free smoke test, enabled with {@code -Dresinvr.test.autoplay=true}: creates a world, captures the
@@ -69,8 +71,11 @@ public final class TestDriver {
             case CREATE:
                 if (McCompat.screen(mc) instanceof CreateWorldScreen && ticks > 20) {
                     CreateWorldScreen screen = (CreateWorldScreen) McCompat.screen(mc);
+                    //#if MC >= 1.19.4
                     screen.getUiState().setName("ResinVR Test");
                     screen.getUiState().setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE);
+                    //#endif
+                    // (Before 1.19.4 the screen keeps its game mode private; the world step makes the player creative.)
                     ((CreateWorldScreenInvoker) screen).resinvr$onCreate();
                     next(Step.WORLD);
                 }
@@ -90,6 +95,9 @@ public final class TestDriver {
                         if (p == null) return;
                         p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
                         p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD));
+                        //#if MC < 1.19.4
+                        p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                        //#endif
                     });
                 } else if (ticks > 200) {
                     report("in world");
@@ -182,8 +190,14 @@ public final class TestDriver {
             double yaw = Math.toRadians(p.getYHeadRot());
             net.minecraft.world.phys.Vec3 front = p.getEyePosition().add(-Math.sin(yaw) * 3, 0, Math.cos(yaw) * 3);
             boolean blocking = p.isBlocking();
+            //#if MC >= 1.19.4
             net.minecraft.world.damagesource.DamageSource source =
                     new net.minecraft.world.damagesource.DamageSource(p.damageSources().explosion(null, null).typeHolder(), front);
+            //#else
+            // An explosion at a point, which shields block from the front like the newer positioned source.
+            net.minecraft.world.damagesource.DamageSource source =
+                    net.minecraft.world.damagesource.DamageSource.badRespawnPointExplosion(front);
+            //#endif
             float healthBefore = p.getHealth();
             //#if MC >= 1.21.2
             p.hurtServer((net.minecraft.server.level.ServerLevel) p.level(), source, 4);

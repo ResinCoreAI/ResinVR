@@ -13,7 +13,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.HumanoidArm;
+//#if MC >= 1.19.4
 import net.minecraft.world.item.ItemDisplayContext;
+//#else
+import net.minecraft.client.renderer.block.model.ItemTransforms;
+//#endif
 import net.minecraft.world.item.ItemStack;
 import org.joml.Quaternionf;
 //#if MC >= 1.21.9
@@ -90,7 +94,11 @@ public final class HandItems {
             rotate(pose, new Quaternionf().rotationX((float) Math.toRadians(-90)));
             rotate(pose, new Quaternionf().rotationY((float) Math.PI));
             pose.translate((left ? -1 : 1) / 16.0F, 0.125F, -0.625F);
+            //#if MC >= 1.19.4
             ItemDisplayContext context = left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
+            //#else
+            ItemTransforms.TransformType context = left ? ItemTransforms.TransformType.THIRD_PERSON_LEFT_HAND : ItemTransforms.TransformType.THIRD_PERSON_RIGHT_HAND;
+            //#endif
             int seed = player.getId() + context.ordinal();
             //#if MC >= 1.21.9
             // A new state per item: the newer versions draw later from what was submitted.
