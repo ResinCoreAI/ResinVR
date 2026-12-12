@@ -264,11 +264,15 @@ public final class McCompat {
     public static Skin playerSkin(Minecraft mc) {
         if (mc.player == null) return null;
         try {
+            //#if MC >= 1.20.2
             var skin = mc.player.getSkin();
             //#if MC >= 1.21.9
             var location = skin.body().texturePath();
             //#else
             var location = skin.texture();
+            //#endif
+            //#else
+            var location = mc.player.getSkinTextureLocation();
             //#endif
             var texture = mc.getTextureManager().getTexture(location);
             //#if MC >= 1.21.5
@@ -280,8 +284,12 @@ public final class McCompat {
             //#else
             int id = texture.getId();
             //#endif
+            //#if MC >= 1.20.2
             // Both versions' model enums name the slim model SLIM.
             return id == 0 ? null : new Skin(id, "SLIM".equals(skin.model().name()));
+            //#else
+            return id == 0 ? null : new Skin(id, "slim".equals(mc.player.getModelName()));
+            //#endif
         } catch (RuntimeException e) {
             return null;
         }

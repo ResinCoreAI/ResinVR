@@ -33,6 +33,8 @@ fun target(mc: String, loader: String) {
     project(":$name").projectDir = file("mc/$mc/$loader")
 }
 
+target("1.20.1", "fabric")
+target("1.20.1", "forge")
 target("1.20.4", "fabric")
 target("1.20.4", "neoforge")
 target("1.20.4", "forge")
