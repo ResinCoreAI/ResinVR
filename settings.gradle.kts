@@ -35,6 +35,9 @@ fun target(mc: String, loader: String) {
 
 target("1.20.1", "fabric")
 target("1.20.1", "forge")
+target("1.20.2", "fabric")
+target("1.20.2", "neoforge")
+target("1.20.2", "forge")
 target("1.20.4", "fabric")
 target("1.20.4", "neoforge")
 target("1.20.4", "forge")
