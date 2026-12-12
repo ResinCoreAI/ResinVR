@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -58,6 +59,16 @@ public abstract class CameraVrMixin {
         matrixPropertiesDirty |= 3;
     }
 
+    //#if MC >= 26.4
+    /** Culls with a view wide enough for both eyes (26.4 builds the culling projection inside createCullFrustum). */
+    @ModifyArg(method = "createCullFrustum", index = 1, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/culling/Frustum;<init>(Lorg/joml/Matrix4fc;Lorg/joml/Matrix4f;)V"))
+    private Matrix4f resinvr$cullBothEyes(Matrix4f projection) {
+        ResinVrClient vr = ResinVrClient.get();
+        Matrix4f m = vr == null ? null : vr.cullingProjection(depthFar, false);
+        return m != null ? m : projection;
+    }
+    //#else
     /** Culls with a view wide enough for both eyes. */
     @Inject(method = "createProjectionMatrixForCulling", at = @At("RETURN"), cancellable = true)
     private void resinvr$cullBothEyes(CallbackInfoReturnable<Matrix4f> cir) {
@@ -70,4 +81,5 @@ public abstract class CameraVrMixin {
         //#endif
         if (m != null) cir.setReturnValue(m);
     }
+    //#endif
 }

@@ -60,6 +60,9 @@ public final class TestDriver {
                     shot("0-title");
                     McCompat.openCreateWorld(mc);
                     next(Step.CREATE);
+                } else if (ticks == 1200) {
+                    Object screen = McCompat.screen(mc);
+                    Log.warn("Test still waiting for the title screen; showing " + (screen == null ? "no screen" : screen.getClass().getName()));
                 }
                 break;
             case CREATE:

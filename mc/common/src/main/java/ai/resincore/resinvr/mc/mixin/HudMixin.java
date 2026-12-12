@@ -4,14 +4,11 @@
 package ai.resincore.resinvr.mc.mixin;
 
 import ai.resincore.resinvr.mc.ResinVrClient;
-import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 //#if MC >= 26.2
 import net.minecraft.client.gui.Hud;
 //#else
 import net.minecraft.client.gui.Gui;
 //#endif
-import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,14 +21,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Gui.class)
 //#endif
 public abstract class HudMixin {
+    // The handlers take only the callback: the methods' parameters change between versions (26.4 dropped the
+    // crosshair's DeltaTracker).
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
-    private void resinvr$noCrosshair(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void resinvr$noCrosshair(CallbackInfo ci) {
         ResinVrClient vr = ResinVrClient.get();
         if (vr != null && vr.isActive()) ci.cancel();
     }
 
     @Inject(method = "extractVignette", at = @At("HEAD"), cancellable = true)
-    private void resinvr$noVignette(GuiGraphicsExtractor graphics, Entity camera, CallbackInfo ci) {
+    private void resinvr$noVignette(CallbackInfo ci) {
         ResinVrClient vr = ResinVrClient.get();
         if (vr != null && vr.isActive()) ci.cancel();
     }

@@ -4,7 +4,7 @@ plugins {
     // mc/common, preprocessed for this version and loader (see buildSrc).
     id("resinvr.mc")
     // Minecraft 26.x ships unobfuscated: no mappings, no remapping.
-    id("net.fabricmc.fabric-loom")
+    id("net.fabricmc.fabric-loom") version "1.19.7"
 }
 
 val mc = "26.1.2"
@@ -64,4 +64,12 @@ val questJar = tasks.register<Copy>("questJar") {
     into(layout.buildDirectory.dir("quest"))
     rename { it.removeSuffix(".jar") + "-quest.jar" }
 }
-tasks.build { dependsOn(questJar) }
+tasks.build { dependsOn(questJar, releaseJar) }
+
+// The release file names every Minecraft version the jar runs on (Resin Launcher matches files by name).
+val mcList = "26.1"
+val releaseJar by tasks.registering(Copy::class) {
+    from(tasks.jar)
+    into(rootProject.layout.buildDirectory.dir("release"))
+    rename { "ResinVR-${project.version}-fabric-$mcList.jar" }
+}

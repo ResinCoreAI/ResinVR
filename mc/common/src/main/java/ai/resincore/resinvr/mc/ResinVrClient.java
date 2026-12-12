@@ -315,7 +315,7 @@ public final class ResinVrClient {
         headX = MinecraftAngles.xRot(head.forward());
         float y = player.getYRot() + Mth.wrapDegrees(headY - player.getYRot());
         player.setYRot(y);
-        player.setXRot(Mth.clamp(headX, -90, 90));
+        player.setXRot(clamp(headX, -90, 90));
         player.yHeadRot = y;
         lastSetYRot = player.getYRot();
     }
@@ -498,6 +498,11 @@ public final class ResinVrClient {
         return null;
     }
 
+    /** Minecraft's own clamp left {@code Mth} in 26.4; Java's needs Java 21. */
+    private static float clamp(float value, float min, float max) {
+        return value < min ? min : Math.min(value, max);
+    }
+
     private static boolean blocks(ItemStack stack) {
         //#if MC >= 1.21.2
         return !stack.isEmpty() && stack.getUseAnimation() == ItemUseAnimation.BLOCK;
@@ -583,8 +588,8 @@ public final class ResinVrClient {
         if (!session.isActive() || !input.hasMovement()) return;
         ClientInputAccessor acc = (ClientInputAccessor) in;
         Vec2 move = acc.resinvr$getMoveVector();
-        float left = Mth.clamp(move.x - input.strafe, -1, 1); // x is positive to the left
-        float forward = Mth.clamp(move.y + input.forward, -1, 1);
+        float left = clamp(move.x - input.strafe, -1, 1); // x is positive to the left
+        float forward = clamp(move.y + input.forward, -1, 1);
         float length = Mth.sqrt(left * left + forward * forward);
         if (length > 1) {
             left /= length;
@@ -599,8 +604,8 @@ public final class ResinVrClient {
     /** KeyboardInput.tick: adds the left stick to the keyboard's movement (the player scales it for sneaking). */
     public void applyMovement(ClientInput in) {
         if (!session.isActive() || !input.hasMovement()) return;
-        in.forwardImpulse = Mth.clamp(in.forwardImpulse + input.forward, -1, 1);
-        in.leftImpulse = Mth.clamp(in.leftImpulse - input.strafe, -1, 1); // leftImpulse is positive to the left
+        in.forwardImpulse = clamp(in.forwardImpulse + input.forward, -1, 1);
+        in.leftImpulse = clamp(in.leftImpulse - input.strafe, -1, 1); // leftImpulse is positive to the left
         net.minecraft.world.entity.player.Input k = in.keyPresses;
         in.keyPresses = new net.minecraft.world.entity.player.Input(k.forward() || input.forward > 0.5f,
                 k.backward() || input.forward < -0.5f, k.left(), k.right(), k.jump(), k.shift(), k.sprint());
@@ -615,8 +620,8 @@ public final class ResinVrClient {
             f *= sneakFactor;
             s *= sneakFactor;
         }
-        in.forwardImpulse = Mth.clamp(in.forwardImpulse + f, -1, 1);
-        in.leftImpulse = Mth.clamp(in.leftImpulse + s, -1, 1);
+        in.forwardImpulse = clamp(in.forwardImpulse + f, -1, 1);
+        in.leftImpulse = clamp(in.leftImpulse + s, -1, 1);
         if (input.forward > 0.5f) in.up = true;
         if (input.forward < -0.5f) in.down = true;
     }

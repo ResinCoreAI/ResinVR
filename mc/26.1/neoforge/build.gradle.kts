@@ -62,4 +62,12 @@ val questJar by tasks.registering(Copy::class) {
     into(layout.buildDirectory.dir("quest"))
     rename { it.removeSuffix(".jar") + "-quest.jar" }
 }
-tasks.build { dependsOn(questJar) }
+tasks.build { dependsOn(questJar, releaseJar) }
+
+// The release file names every Minecraft version the jar runs on (Resin Launcher matches files by name).
+val mcList = "26.1"
+val releaseJar by tasks.registering(Copy::class) {
+    from(tasks.jar)
+    into(rootProject.layout.buildDirectory.dir("release"))
+    rename { "ResinVR-${project.version}-neoforge-$mcList.jar" }
+}

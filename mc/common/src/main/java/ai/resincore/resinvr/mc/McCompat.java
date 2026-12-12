@@ -16,6 +16,10 @@ import net.minecraft.client.input.MouseButtonInfo;
 //#endif
 //#if MC >= 1.21.5
 import com.mojang.blaze3d.systems.RenderSystem;
+//#endif
+//#if MC >= 26.4
+import ai.resincore.resinvr.mc.mixin.GlTextureAccessor;
+//#elif MC >= 1.21.5
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 //#endif
 //#if MC >= 26.2
@@ -194,7 +198,11 @@ public final class McCompat {
      */
     static int glId(Object texture) {
         for (int i = 0; i < 4 && texture != null; i++) {
+            //#if MC >= 26.4
+            if (texture instanceof GlTextureAccessor) return ((GlTextureAccessor) texture).resinvr$glId();
+            //#else
             if (texture instanceof GlTexture) return ((GlTexture) texture).glId();
+            //#endif
             try {
                 texture = texture.getClass().getMethod("getRealTexture").invoke(texture);
             } catch (ReflectiveOperationException | RuntimeException e) {
@@ -264,7 +272,11 @@ public final class McCompat {
             //#endif
             var texture = mc.getTextureManager().getTexture(location);
             //#if MC >= 1.21.5
+            //#if MC >= 26.4
+            int id = glId(texture.textureView().texture());
+            //#else
             int id = glId(texture.getTexture());
+            //#endif
             //#else
             int id = texture.getId();
             //#endif

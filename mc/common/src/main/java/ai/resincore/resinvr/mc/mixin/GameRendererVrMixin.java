@@ -42,8 +42,33 @@ public abstract class GameRendererVrMixin {
         if (vr != null) vr.beginVrFrame();
     }
 
+    //#if MC >= 26.4
+    /**
+     * Start of drawing: from here on the GUI panel is the main target, cleared to transparent. 26.4 no longer
+     * clears the main target first when a world is drawn, so the frame starts at the top of render.
+     */
+    @Inject(method = "render", at = @At("HEAD"))
+    private void resinvr$beginFrame(CallbackInfo ci) {
+        ResinVrClient vr = ResinVrClient.get();
+        if (vr == null) return;
+        vr.onRenderStart();
+        RenderTarget gui = vr.renderer().guiTarget();
+        if (gui != null) {
+            com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder()
+                    .clearColorAndDepthTextures(gui.getColorTexture(), TRANSPARENT, gui.getDepthTexture(), 0.0);
+        }
+    }
+
+    /** Without a world, the game clears the main target to the menu colour; the panel is already cleared. */
+    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/renderpearl/api/commands/CommandEncoder;clearColorAndDepthTextures(Lcom/mojang/renderpearl/api/textures/GpuTexture;Lorg/joml/Vector4fc;Lcom/mojang/renderpearl/api/textures/GpuTexture;D)V"))
+    private void resinvr$menuClear(CommandEncoder encoder, GpuTexture color, Vector4fc clearColor, GpuTexture depth, double clearDepth,
+                                   Operation<Void> original) {
+        ResinVrClient vr = ResinVrClient.get();
+        if (vr == null || vr.renderer().guiTarget() == null) original.call(encoder, color, clearColor, depth, clearDepth);
+    }
+    //#elif MC >= 26.2
     /** The first clear of the frame: from here on the GUI panel is the main target, cleared to transparent. */
-    //#if MC >= 26.2
     @WrapOperation(method = "render", at = @At(value = "INVOKE",
             target = "Lcom/mojang/renderpearl/api/commands/CommandEncoder;clearColorAndDepthTextures(Lcom/mojang/renderpearl/api/textures/GpuTexture;Lorg/joml/Vector4fc;Lcom/mojang/renderpearl/api/textures/GpuTexture;D)V"))
     private void resinvr$beginFrame(CommandEncoder encoder, GpuTexture color, Vector4fc clearColor, GpuTexture depth, double clearDepth,

@@ -3,7 +3,7 @@
 plugins {
     // mc/common, preprocessed for this version and loader (see buildSrc).
     id("resinvr.mc")
-    id("net.fabricmc.fabric-loom-remap")
+    id("net.fabricmc.fabric-loom-remap") version "1.19.7"
 }
 
 val mc = "1.21.10"
@@ -83,4 +83,12 @@ val questJar by tasks.registering(Copy::class) {
     into(layout.buildDirectory.dir("quest"))
     rename { it.removeSuffix(".jar") + "-quest.jar" }
 }
-tasks.build { dependsOn(questJar) }
+tasks.build { dependsOn(questJar, releaseJar) }
+
+// The release file names every Minecraft version the jar runs on (Resin Launcher matches files by name).
+val mcList = "1.21.9-1.21.10"
+val releaseJar by tasks.registering(Copy::class) {
+    from(tasks.remapJar)
+    into(rootProject.layout.buildDirectory.dir("release"))
+    rename { "ResinVR-${project.version}-fabric-$mcList.jar" }
+}
