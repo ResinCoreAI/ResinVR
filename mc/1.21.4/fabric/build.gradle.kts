@@ -7,6 +7,8 @@ plugins {
 }
 
 val mc = "1.21.4"
+// -Presinvr.mc.1.21.4=1.21.3 builds and runs this layer against another version of its range.
+val game = providers.gradleProperty("resinvr.mc.1.21.4").getOrElse(mc)
 val lwjgl = providers.gradleProperty("lwjgl_version").get()
 
 base { archivesName = "ResinVR-fabric-$mc" }
@@ -47,7 +49,7 @@ repositories {
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:$mc")
+    minecraft("com.mojang:minecraft:$game")
     mappings(loom.layered {
         officialMojangMappings()
         parchment("org.parchmentmc.data:parchment-$mc:2025.03.23@zip")
@@ -90,7 +92,7 @@ val questJar by tasks.registering(Copy::class) {
 tasks.build { dependsOn(questJar, releaseJar) }
 
 // The release file names every Minecraft version the jar runs on (Resin Launcher matches files by name).
-val mcList = "1.21.4"
+val mcList = "1.21.2-1.21.3-1.21.4"
 val releaseJar by tasks.registering(Copy::class) {
     from(tasks.remapJar)
     into(rootProject.layout.buildDirectory.dir("release"))

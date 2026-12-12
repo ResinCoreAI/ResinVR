@@ -32,14 +32,14 @@ config = "resinvr.mixins.json"
 [[dependencies.resinvr]]
 modId = "neoforge"
 type = "required"
-versionRange = "[21.4,21.5)"
+versionRange = "[21.3,21.5)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.resinvr]]
 modId = "minecraft"
 type = "required"
-versionRange = "[1.21.4,1.21.5)"
+versionRange = "[1.21.3,1.21.5)"
 ordering = "NONE"
 side = "BOTH"
 

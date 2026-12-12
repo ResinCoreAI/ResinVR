@@ -20,7 +20,8 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 neoForge {
-    version = "21.4.161"
+    // -Presinvr.neoforge.1.21.4=21.3.100 runs this layer on 1.21.3 instead.
+    version = providers.gradleProperty("resinvr.neoforge.1.21.4").getOrElse("21.4.161")
     parchment {
         minecraftVersion = mc
         mappingsVersion = "2025.03.23"
@@ -70,7 +71,7 @@ val questJar by tasks.registering(Copy::class) {
 tasks.build { dependsOn(questJar, releaseJar) }
 
 // The release file names every Minecraft version the jar runs on (Resin Launcher matches files by name).
-val mcList = "1.21.4"
+val mcList = "1.21.3-1.21.4"
 val releaseJar by tasks.registering(Copy::class) {
     from(tasks.jar)
     into(rootProject.layout.buildDirectory.dir("release"))
