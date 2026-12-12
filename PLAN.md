@@ -127,10 +127,15 @@ M8 notes (from the decompiled 26.3; 26.1 and 26.2 differ as listed above):
 
 | Loader | Oldest | Newest | Notes |
 |--------|--------|--------|-------|
-| Fabric | 1.14 | newest | Fabric jar also runs on Quilt |
-| Quilt | 1.18.2 | newest | via the Fabric jar; tested separately |
+| Fabric | 1.19 | newest | Fabric jar also runs on Quilt |
+| Quilt | 1.19 | newest | via the Fabric jar; tested separately |
 | NeoForge | 1.20.2 | newest | own layer (1.20.1 "NeoForge" is Forge-compatible, uses the Forge jar) |
-| Forge (modern) | 1.13 | newest Forge release | |
+| Forge (modern) | 1.19.2 | newest Forge release | |
+
+The OpenXR floor is Minecraft 1.19: LWJGL's OpenXR binding first shipped with LWJGL 3.3.1, which
+Minecraft 1.19 - 1.20.1 use. 1.18.2 and older ship LWJGL 3.2.x, and a newer LWJGL cannot be loaded
+next to the game's own (the natives and Java classes must match). Older versions would need an OpenXR
+binding of our own (JNI or Panama) and are not planned now; the 1.x rows below stay as history.
 | Forge (legacy) | 1.7.10 | 1.12.2 | LWJGL 2; see phase 3 |
 | Legacy Fabric / Ornithe | 1.3 - 1.13.2 | | community loaders for old versions, after phase 3 |
 | Forge before 1.7.10 | 1.6.4 and older | | investigated last; tooling is the question |
@@ -175,21 +180,48 @@ Progress:
       (`-Presinvr.quilt`; 1.21.1).
 - [x] Minecraft 26.3 (era M8, newest release) on Fabric: smoke test passes (stereo world, HUD
       panel, controllers with depth against the world, laser, inventory panel).
-- [ ] NeoForge 26.3: layer builds (NeoForge 26.3.0.119, ModDevGradle 2.0.149), but the dev run stops
-      in FML before any mod code: it never registers Minecraft as a mod from the dev classpath, so
-      the Minecraft version is null. Next: try the built jar in a real NeoForge 26.3 install, or a
-      newer ModDevGradle/FML.
+- [x] NeoForge 26.1 - 26.4: smoke test passes on each (dev runs from a path without `!`). NeoForge
+      26.1 - 26.3 show a warning screen for the deprecated `logoFile`; the mods.toml uses `iconFile`.
 - [x] Fabric 1.21.5, 1.21.6 - 1.21.8 (built on 1.21.8), 1.21.9 - 1.21.10 (built on 1.21.10),
       1.21.11, 26.1 - 26.1.2 and 26.2: smoke test passes on each. 1.21.1, 1.21.4, 26.3 re-tested.
 - [x] NeoForge 1.21.5 (21.5.101), 1.21.8 (21.8.57), 1.21.10 (21.10.64), 1.21.11 (21.11.48):
       smoke test passes on each (dev runs from a `subst` drive).
-- [ ] NeoForge 26.1 (26.1.2.130) and 26.2 (26.2.0.95): jars build, but the dev run fails in FML
-      exactly like 26.3 (Minecraft never registered as a mod, version null), also with FML 11.0.23.
-      The jars need a test in a real NeoForge 26.x install (Resin Launcher can make one).
-- [ ] Forge 1.21.1: layer written (ForgeGradle 7, MixinExtras nested); its first setup keeps timing
-      out on Forge's Maven server, so it is not built or tested yet. `-Presinvr.noForge` skips it.
-- [ ] Widen each jar to its whole era (1.21.2/1.21.3 next to 1.21.4, 1.20.5/1.20.6 next to 1.21.1),
-      each version tested once.
+- [x] Forge 1.19.2 - 26.4 with Architectury Loom (1.13 for 1.x, loom-no-remap for 26.x; ForgeGradle's
+      first setup kept timing out). Forge 26.4 passes in its dev run. Architectury's Forge dev runtime
+      does not start on Forge 52 (1.21.1) and NeoForge 20.2, so those and every Forge 1.19 - 1.20 jar
+      were tested as built (SRG-named) jars in normal installs made with the official installer.
+- [x] Each jar widened to every version it runs on, each version tested once (`-Presinvr.mc.*`).
+- [x] Eras M4 and M3 down to 1.19 (see the table below). 1.19.3 differs from 1.19.4 in items in hand
+      (`ItemTransforms.TransformType`), the vignette and when toasts are drawn; 1.19 - 1.19.2 have
+      Minecraft's own maths classes, so the jar brings JOML and converts where it meets the game.
+- [x] Camera before 1.21: the camera's rotation turns +Z (not -Z) to the view direction, so the eye
+      orientation gets a half turn about its up axis there. The smoke test compares the camera's
+      rotation with vanilla's own for the same angles (1.0000 on 1.19 - 1.21.1).
+
+Loader quirks found on the way:
+- Forge's Mixin refuses `@Inject` at a call inside a constructor (use `@WrapOperation`), and Forge 45 -
+  50 only know compatibility levels up to JAVA_17 (`resinvrMc { javaLevel = 17 }`).
+- Forge creates the window itself (`ImmediateWindowHandler` on 1.21.x, `createWindowStatic` from 26.3).
+- NeoForge 20.4 and older: `META-INF/mods.toml`, no `dist` on `@Mod`, and their own `pack.mcmeta`
+  (without it NeoForge 20.2 stops on its loading-error screen); NeoForge 20.2 wants `mandatory = true`.
+- ModDevGradle starts at NeoForge 20.6; the NeoForge 20.2/20.4 layers build with Architectury Loom.
+- Fabric version ranges: `~1.x.y` reaches the next minor version; the jars name exact ranges.
+
+| Minecraft | Fabric | NeoForge | Forge |
+|-----------|--------|----------|-------|
+| 26.4 | dev run | dev run | dev run |
+| 26.3, 26.2, 26.1 | dev run | dev run | built, mixins checked against the patched jar |
+| 1.21.11, 1.21.9 - 1.21.10, 1.21.6 - 1.21.8, 1.21.5 | dev run | dev run | built, mixins checked |
+| 1.21.4 (+ 1.21.2, 1.21.3) | dev run on each | dev run (1.21.3 also) | built, mixins checked |
+| 1.21 - 1.21.1 | dev run | dev run | Forge 52 install |
+| 1.20.5 - 1.20.6 | dev run on each | dev run | Forge 50 install |
+| 1.20.3 - 1.20.4 | dev run on each | dev run, NeoForge 20.4 install | dev run, Forge 49 install |
+| 1.20.2 | dev run | NeoForge 20.2 install | Forge 48 install |
+| 1.20 - 1.20.1 | dev run on each, Quilt | (Forge jar) | Forge 47 install |
+| 1.19.4, 1.19.3 | dev run | - | Forge 45 / 44 install |
+| 1.19 - 1.19.2 | dev run on each | - | Forge 43 install (1.19.2) |
+
+Not covered: Forge 1.19, 1.19.1, 1.20.3, 1.21.2, 1.21.3 (short-lived Forge builds), NeoForge 20.3.
 
 Steps:
 1. NeoForge and Forge for 1.21.1, Quilt check.

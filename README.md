@@ -8,8 +8,9 @@ licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only).
 - No headset? `-Dresinvr.preview=true` opens the desktop preview: the same VR renderer with a
   simulated head moved by the mouse and both eyes side by side.
 
-- Versions (2.0.0): Fabric and Quilt 1.21 - 26.3, NeoForge 1.21 - 1.21.11. Tested with the desktop
-  preview on each; not yet on a real headset.
+- Versions (2.1.0): Fabric and Quilt 1.19 - 26.4, Forge 1.19.2 - 26.4, NeoForge 1.20.2 - 26.4. One jar
+  per range, named after every Minecraft version it covers. Tested with the desktop preview; not yet on
+  a real headset. 1.19 is the floor: older Minecraft ships LWJGL 3.2, which has no OpenXR binding.
 - Resin VR 1.x, the earlier build based on Vivecraft (Forge, Minecraft 1.18.2 - 1.20.x), now lives at
   [ResinCoreAI/ResinVR-Vivecraft](https://github.com/ResinCoreAI/ResinVR-Vivecraft). This repository
   shares no code with it.
@@ -57,21 +58,27 @@ The ResinCraft launcher passes `-Dresinvr.start=true|false` in VR mode; ResinVR 
 ./gradlew build
 ```
 
-Needs JDK 25 for Gradle (picked up from the daemon toolchain file) and for Minecraft 26.x, and JDK 21 for
-Minecraft 1.21.x.
+Needs JDK 25 for Gradle (picked up from the daemon toolchain file) and for Minecraft 26.x, JDK 21 for
+Minecraft 1.20.5 - 1.21.x and JDK 17 for 1.19 - 1.20.4.
 Jars land in `mc/<version>/<loader>/build/libs/`, Quest copies (`*-quest.jar`) in `build/quest/`.
 
 - `-Presinvr.noForge` leaves out the Forge layers (their first setup downloads a lot from Forge's server).
+- `-Presinvr.targets=1.20.4-neoforge,26.4` configures only the layers whose `<version>-<loader>` starts
+  with one of these (much faster than all of them).
+- `-Presinvr.mc.<layer version>=<other version>` builds and runs a Fabric layer against another version
+  of its range (each version of a jar's range is tested this way).
 - `-Presinvr.quilt` runs a Fabric layer on Quilt's loader.
 - The Minecraft code lives once in `mc/common`; `//#if MC >= 1.21.2` lines pick per version, and
   `mc/common/renames.txt` lists classes that moved (see PLAN.md).
 
 ## Status
 
-Fabric (and Quilt): Minecraft 1.21 / 1.21.1, 1.21.4, 1.21.5, 1.21.6 - 1.21.8, 1.21.9 - 1.21.10, 1.21.11,
-26.1, 26.2 and 26.3 (the newest release). NeoForge: 1.21.1, 1.21.4, 1.21.5, 1.21.6 - 1.21.8,
-1.21.9 - 1.21.10 and 1.21.11; the 26.x NeoForge jars build but are untested (their dev runs stop inside
-NeoForge's loader). Forge 1.21.1 is written but not built yet. Meta Quest (standalone) through the
+Fabric (and Quilt): Minecraft 1.19 - 1.19.2, 1.19.3, 1.19.4, 1.20 - 1.20.1, 1.20.2, 1.20.3 - 1.20.4,
+1.20.5 - 1.20.6, 1.21 - 1.21.1, 1.21.2 - 1.21.4, 1.21.5, 1.21.6 - 1.21.8, 1.21.9 - 1.21.10, 1.21.11, 26.1,
+26.2, 26.3 and 26.4 (the newest release). Forge: 1.19.2, 1.19.3, 1.19.4, 1.20.1, 1.20.2, 1.20.4, 1.20.6,
+1.21 - 1.21.1, 1.21.4, 1.21.5, 1.21.6 - 1.21.8, 1.21.9 - 1.21.10, 1.21.11 and 26.1 - 26.4. NeoForge:
+1.20.2, 1.20.4, 1.20.6, 1.21 - 1.21.1, 1.21.3 - 1.21.4, 1.21.5, 1.21.6 - 1.21.8, 1.21.9 - 1.21.10, 1.21.11
+and 26.1 - 26.4. PLAN.md lists how each one was tested. Meta Quest (standalone) through the
 Resin Launcher Quest app. On 26.x VR needs the OpenGL renderer (chosen automatically when VR is on).
 Stereo rendering, head tracking, controller movement, turning, buttons and pointing, menus and the
 HUD as panels in the world, and first-person arms in the player's own skin (wide or slim, with sleeves)

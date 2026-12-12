@@ -280,7 +280,11 @@ public final class TestDriver {
     private static void cameraCheck(Minecraft mc) {
         net.minecraft.client.Camera cam = mc.gameRenderer.getMainCamera();
         net.minecraft.client.Camera vanilla = new net.minecraft.client.Camera();
+        //#if MC >= 1.21.11
+        ((ai.resincore.resinvr.mc.mixin.CameraInvoker) vanilla).resinvr$setRotation(cam.yRot(), cam.xRot());
+        //#else
         ((ai.resincore.resinvr.mc.mixin.CameraInvoker) vanilla).resinvr$setRotation(cam.getYRot(), cam.getXRot());
+        //#endif
         //#if MC >= 1.19.3
         double match = Math.abs(cam.rotation().dot(vanilla.rotation()));
         //#else
