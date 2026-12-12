@@ -8,7 +8,7 @@ modId = "resinvr"
 version = "${version}"
 displayName = "ResinVR"
 authors = "Puirkle"
-logoFile = "assets/resinvr/icon.png"
+iconFile = "assets/resinvr/icon.png"
 description = '''
 Play Minecraft in virtual reality with any OpenXR headset. Client side; install it on the server too for the full feature set.
 '''
@@ -21,7 +21,7 @@ modId = "vivecraft"
 version = "26.1-1.3.99-resinvr"
 displayName = "Vivecraft API (provided by ResinVR)"
 authors = "Puirkle"
-logoFile = "assets/resinvr/icon.png"
+iconFile = "assets/resinvr/icon.png"
 description = '''
 Not Vivecraft: ResinVR's stand-in for the Vivecraft mod API, so Vivecraft add-ons run with ResinVR.
 '''
