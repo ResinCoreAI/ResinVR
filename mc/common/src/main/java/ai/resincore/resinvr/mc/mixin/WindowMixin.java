@@ -37,6 +37,22 @@ public abstract class WindowMixin {
         hideNextWindow();
     }
 
+    //#if FORGE
+    /**
+     * Forge creates the window through its own ImmediateWindowHandler. Forge's Mixin refuses an @Inject at a call
+     * inside a constructor, so this wraps the call instead.
+     */
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "<init>", require = 0, at = @At(value = "INVOKE",
+            target = "Lnet/minecraftforge/fml/loading/ImmediateWindowHandler;setupMinecraftWindow(Ljava/util/function/IntSupplier;Ljava/util/function/IntSupplier;Ljava/util/function/Supplier;Ljava/util/function/LongSupplier;)J",
+            remap = false))
+    private long resinvr$hiddenForTestsForge(java.util.function.IntSupplier width, java.util.function.IntSupplier height,
+            java.util.function.Supplier<String> title, java.util.function.LongSupplier monitor,
+            com.llamalad7.mixinextras.injector.wrapoperation.Operation<Long> original) {
+        hideNextWindow();
+        return original.call(width, height, title, monitor);
+    }
+    //#endif
+
     private static void hideNextWindow() {
         if (TestDriver.hiddenWindow()) {
             GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);

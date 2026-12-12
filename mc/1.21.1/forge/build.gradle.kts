@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Puirkle
-import net.minecraftforge.jarjar.gradle.JarJarDependencyMethods
-
 plugins {
     // mc/common, preprocessed for this version and loader (see buildSrc).
     id("resinvr.mc")
-    java
-    id("net.minecraftforge.gradle")
-    id("net.minecraftforge.jarjar")
+    // Architectury Loom builds Forge mods with Mojang names; loom.platform=forge is in this folder's gradle.properties.
+    // (ForgeGradle's own first setup kept timing out on Forge's Maven server.)
+    id("dev.architectury.loom") version "1.13-SNAPSHOT"
 }
 
 val mc = "1.21.1"
-val forge = "52.1.21"
+val forge = "52.0.37" // the newest Forge 52 is not fully on Forge's Maven server; any 52.x runs it
 val lwjgl = providers.gradleProperty("lwjgl_version").get()
 
 base { archivesName = "ResinVR-forge-$mc" }
@@ -24,47 +22,45 @@ tasks.withType<JavaCompile>().configureEach {
     options.release = 21
 }
 
-// Forge runs Minecraft with Mojang's names since 1.20.6, so the jar needs no remapping.
-minecraft {
-    mappings("official", mc)
+loom {
+    forge {
+        mixinConfig("resinvr.mixins.json")
+    }
     runs {
-        configureEach {
-            workingDir.convention(layout.projectDirectory.dir("run"))
-            args("--mixin.config=resinvr.mixins.json")
-            providers.gradleProperty("resinvr.args").orNull?.split(" ")?.filter { it.isNotBlank() }?.forEach { jvmArgs(it) }
+        named("client") {
+            ideConfigGenerated(false)
+            runDir = "run"
+            providers.gradleProperty("resinvr.args").orNull?.split(" ")?.filter { it.isNotBlank() }?.forEach { vmArg(it) }
         }
-        register("client")
+        named("server") { ideConfigGenerated(false) }
     }
 }
 
 repositories {
-    minecraft.mavenizer(this)
-    maven(fg.forgeMaven)
-    maven(fg.minecraftLibsMaven)
-}
-
-// The jar-in-jar is the release jar; the plain one is only an input to it.
-jarJar.register {
-    archiveClassifier = null
-}
-tasks.named<Jar>("jar") {
-    archiveClassifier = "slim"
-    manifest { attributes["MixinConfigs"] = "resinvr.mixins.json" }
+    maven("https://maven.parchmentmc.org") { name = "ParchmentMC" }
+    maven("https://maven.minecraftforge.net/") { name = "Forge" }
 }
 
 dependencies {
-    implementation(minecraft.dependency("net.minecraftforge:forge:$mc-$forge"))
+    minecraft("com.mojang:minecraft:$mc")
+    mappings(loom.layered {
+        officialMojangMappings()
+        parchment("org.parchmentmc.data:parchment-$mc:2024.11.17@zip")
+    })
+    "forge"("net.minecraftforge:forge:$mc-$forge")
 
     implementation(project(":core"))
-    "jarJar"(project(":core"))
+    include(project(":core"))
     implementation(project(":runtime-openxr"))
-    "jarJar"(project(":runtime-openxr"))
+    include(project(":runtime-openxr"))
     implementation("org.lwjgl:lwjgl-openxr:$lwjgl")
-    "jarJar"("org.lwjgl:lwjgl-openxr:$lwjgl")
+    include("org.lwjgl:lwjgl-openxr:$lwjgl")
 
-    // The mixins use MixinExtras (WrapOperation, Local); Forge does not ship it.
+    // The mixins use MixinExtras (WrapOperation, Local); this Forge does not ship it.
+    compileOnly("io.github.llamalad7:mixinextras-common:0.5.0")
+    annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.0")
     implementation("io.github.llamalad7:mixinextras-forge:0.5.0")
-    "jarJar"("io.github.llamalad7:mixinextras-forge:0.5.0")
+    include("io.github.llamalad7:mixinextras-forge:0.5.0")
 }
 
 tasks.processResources {
@@ -73,11 +69,27 @@ tasks.processResources {
     filesMatching("META-INF/mods.toml") { expand(props) }
 }
 
+// Something on the classpath asks for jopt-simple 6.0-alpha-3, whose module name Forge's launcher doesn't know;
+// Forge itself needs 5.0.4. Loom's own log4j helper exports the same package as Forge's console appender,
+// which Forge's module layer refuses.
+configurations.all {
+    resolutionStrategy.force("net.sf.jopt-simple:jopt-simple:5.0.4")
+    exclude(group = "net.fabricmc", module = "fabric-log4j-util")
+}
+
 // Resin Launcher installs only files ending in -quest.jar on a Meta Quest, and never those on a PC.
 // The same jar runs on both, so the Quest file is a renamed copy.
 val questJar by tasks.registering(Copy::class) {
-    from(tasks.named("jarJar"))
+    from(tasks.remapJar)
     into(layout.buildDirectory.dir("quest"))
     rename { it.removeSuffix(".jar") + "-quest.jar" }
 }
-tasks.named("build") { dependsOn(questJar, "jarJar") }
+
+// The release file names every Minecraft version the jar runs on (Resin Launcher matches files by name).
+val mcList = "1.21-1.21.1"
+val releaseJar by tasks.registering(Copy::class) {
+    from(tasks.remapJar)
+    into(rootProject.layout.buildDirectory.dir("release"))
+    rename { "ResinVR-${project.version}-forge-$mcList.jar" }
+}
+tasks.build { dependsOn(questJar, releaseJar) }
