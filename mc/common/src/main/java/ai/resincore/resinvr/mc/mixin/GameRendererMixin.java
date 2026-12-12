@@ -9,7 +9,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
+//#if MC >= 1.21
 import net.minecraft.client.DeltaTracker;
+//#endif
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
@@ -31,18 +33,27 @@ public abstract class GameRendererMixin {
     public abstract float getDepthFar();
 
     @Inject(method = "render", at = @At("HEAD"))
+    //#if MC >= 1.21
     private void resinvr$beginFrame(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci) {
+    //#else
+    private void resinvr$beginFrame(float partialTick, long nanos, boolean renderLevel, CallbackInfo ci) {
+    //#endif
         ResinVrClient vr = ResinVrClient.get();
         if (vr != null) vr.onRenderStart();
     }
 
     @Inject(method = "render", at = @At("TAIL"))
+    //#if MC >= 1.21
     private void resinvr$endFrame(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci) {
+    //#else
+    private void resinvr$endFrame(float partialTick, long nanos, boolean renderLevel, CallbackInfo ci) {
+    //#endif
         ResinVrClient vr = ResinVrClient.get();
         if (vr != null) vr.onRenderEnd();
     }
 
     /** Draw the world once per eye. */
+    //#if MC >= 1.21
     @WrapOperation(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V"))
     private void resinvr$renderEyes(GameRenderer self, DeltaTracker deltaTracker, Operation<Void> original) {
@@ -51,6 +62,16 @@ public abstract class GameRendererMixin {
             original.call(self, deltaTracker);
         }
     }
+    //#else
+    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(FJ)V"))
+    private void resinvr$renderEyes(GameRenderer self, float partialTick, long nanos, Operation<Void> original) {
+        ResinVrClient vr = ResinVrClient.get();
+        if (vr == null || !vr.renderer().renderEyes(() -> original.call(self, partialTick, nanos))) {
+            original.call(self, partialTick, nanos);
+        }
+    }
+    //#endif
 
     /** World icons are taken from the left eye instead of the GUI panel. */
     @WrapOperation(method = "render", at = @At(value = "INVOKE",
@@ -106,7 +127,11 @@ public abstract class GameRendererMixin {
     }
     //#else
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;flush()V"))
+    //#if MC >= 1.21
     private void resinvr$status(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci, @Local GuiGraphics graphics) {
+    //#else
+    private void resinvr$status(float partialTick, long nanos, boolean renderLevel, CallbackInfo ci, @Local GuiGraphics graphics) {
+    //#endif
         drawStatus(graphics);
     }
     //#endif

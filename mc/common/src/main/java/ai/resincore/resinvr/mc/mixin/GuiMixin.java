@@ -4,7 +4,9 @@
 package ai.resincore.resinvr.mc.mixin;
 
 import ai.resincore.resinvr.mc.ResinVrClient;
+//#if MC >= 1.21
 import net.minecraft.client.DeltaTracker;
+//#endif
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.Entity;
@@ -17,7 +19,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Gui.class)
 public abstract class GuiMixin {
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+    //#if MC >= 1.21
     private void resinvr$noCrosshair(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //#else
+    private void resinvr$noCrosshair(GuiGraphics graphics, float partialTick, CallbackInfo ci) {
+    //#endif
         ResinVrClient vr = ResinVrClient.get();
         if (vr != null && vr.isVrFrame()) ci.cancel();
     }
