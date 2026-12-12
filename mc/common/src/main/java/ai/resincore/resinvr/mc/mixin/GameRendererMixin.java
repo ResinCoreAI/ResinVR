@@ -306,12 +306,25 @@ public abstract class GameRendererMixin {
     @Inject(method = "getProjectionMatrix", at = @At("HEAD"), cancellable = true)
     //#if MC >= 1.21.2
     private void resinvr$eyeProjection(float fov, CallbackInfoReturnable<Matrix4f> cir) {
-    //#else
+    //#elif MC >= 1.19.3
     private void resinvr$eyeProjection(double fov, CallbackInfoReturnable<Matrix4f> cir) {
+    //#else
+    private void resinvr$eyeProjection(double fov, CallbackInfoReturnable<com.mojang.math.Matrix4f> cir) {
     //#endif
         ResinVrClient vr = ResinVrClient.get();
         Matrix4f m = vr == null ? null : vr.eyeProjection(getDepthFar());
+        //#if MC >= 1.19.3
         if (m != null) cir.setReturnValue(m);
+        //#else
+        if (m != null) {
+            // Before 1.19.3 Minecraft has its own matrix class; both store columns first.
+            // (JOML writes buffers through their native address, so it fills an array, not a heap buffer.)
+            float[] columns = m.get(new float[16]);
+            com.mojang.math.Matrix4f projection = new com.mojang.math.Matrix4f();
+            projection.load(java.nio.FloatBuffer.wrap(columns));
+            cir.setReturnValue(projection);
+        }
+        //#endif
     }
 
     /** View bobbing and hurt shake move the camera without the head moving; both cause motion sickness in VR. */

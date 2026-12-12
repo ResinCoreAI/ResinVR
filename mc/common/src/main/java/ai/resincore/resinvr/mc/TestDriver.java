@@ -102,6 +102,9 @@ public final class TestDriver {
                 } else if (ticks > 200) {
                     report("in world");
                     ai.resincore.resinvr.mc.vivecraft.ApiSelfTest.report("in world");
+                    //#if MC < 26.1
+                    cameraCheck(mc);
+                    //#endif
                     shot("1-world");
                     next(Step.TURN);
                 }
@@ -193,10 +196,15 @@ public final class TestDriver {
             //#if MC >= 1.19.4
             net.minecraft.world.damagesource.DamageSource source =
                     new net.minecraft.world.damagesource.DamageSource(p.damageSources().explosion(null, null).typeHolder(), front);
-            //#else
+            //#elif MC >= 1.19.3
             // An explosion at a point, which shields block from the front like the newer positioned source.
             net.minecraft.world.damagesource.DamageSource source =
                     net.minecraft.world.damagesource.DamageSource.badRespawnPointExplosion(front);
+            //#else
+            // Only sources with an entity have a position here: a zombie standing in front (never added to the world).
+            net.minecraft.world.entity.monster.Zombie zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(p.level);
+            zombie.setPos(front);
+            net.minecraft.world.damagesource.DamageSource source = net.minecraft.world.damagesource.DamageSource.mobAttack(zombie);
             //#endif
             float healthBefore = p.getHealth();
             //#if MC >= 1.21.2
@@ -263,6 +271,25 @@ public final class TestDriver {
                 mc.player != null ? mc.player.getYRot() : 0f, mc.player != null ? mc.player.getXRot() : 0f,
                 mc.hitResult != null ? mc.hitResult.getType() + "@" + mc.hitResult.getLocation() : "none"));
     }
+
+    //#if MC < 26.1
+    /**
+     * The VR camera's rotation against the one vanilla gives the same angles: 1.0 when they agree. Particles and
+     * name tags turn to face the camera with it, so a mismatch shows them back to front.
+     */
+    private static void cameraCheck(Minecraft mc) {
+        net.minecraft.client.Camera cam = mc.gameRenderer.getMainCamera();
+        net.minecraft.client.Camera vanilla = new net.minecraft.client.Camera();
+        ((ai.resincore.resinvr.mc.mixin.CameraInvoker) vanilla).resinvr$setRotation(cam.getYRot(), cam.getXRot());
+        //#if MC >= 1.19.3
+        double match = Math.abs(cam.rotation().dot(vanilla.rotation()));
+        //#else
+        com.mojang.math.Quaternion a = cam.rotation(), b = vanilla.rotation();
+        double match = Math.abs(a.i() * b.i() + a.j() * b.j() + a.k() * b.k() + a.r() * b.r());
+        //#endif
+        Log.info(String.format(java.util.Locale.ROOT, "Test camera rotation matches vanilla: %.4f", match));
+    }
+    //#endif
 
     /** End of GameRenderer.render: the window target holds the finished mirror image. */
     void afterFrame() {

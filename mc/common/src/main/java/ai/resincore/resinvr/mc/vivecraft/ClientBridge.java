@@ -549,8 +549,11 @@ public final class ClientBridge implements VRClientAPI, VRRenderingAPI, CommonBr
         stack.translate((float) p.position.x, (float) p.position.y, (float) p.position.z);
         //#if MC >= 26.3
         stack.rotate(quaternion(p.orientation));
-        //#else
+        //#elif MC >= 1.19.3
         stack.mulPose(quaternion(p.orientation));
+        //#else
+        Quaternionf q = quaternion(p.orientation);
+        stack.mulPose(new com.mojang.math.Quaternion(q.x, q.y, q.z, q.w));
         //#endif
     }
 

@@ -20,7 +20,7 @@
   "provides": ["vivecraft"],
   "depends": {
     "fabricloader": ">=0.15.0",
-    "minecraft": "~1.19.4",
+    "minecraft": ">=1.19.4 <1.20",
     "java": ">=17"
   }
 }

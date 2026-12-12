@@ -30,10 +30,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Camera.class)
 public abstract class CameraMixin {
     @Shadow private Vec3 position;
+    //#if MC >= 1.19.3
     @Shadow @Final private Quaternionf rotation;
     @Shadow @Final private Vector3f forwards;
     @Shadow @Final private Vector3f up;
     @Shadow @Final private Vector3f left;
+    //#else
+    @Shadow @Final private com.mojang.math.Quaternion rotation;
+    @Shadow @Final private com.mojang.math.Vector3f forwards;
+    @Shadow @Final private com.mojang.math.Vector3f up;
+    @Shadow @Final private com.mojang.math.Vector3f left;
+    //#endif
     @Shadow private float xRot;
     @Shadow private float yRot;
 
@@ -52,10 +59,30 @@ public abstract class CameraMixin {
         Pose pose = vr == null ? null : vr.cameraPose();
         if (pose == null) return;
         setPosition(position.add(pose.position.x, pose.position.y, pose.position.z));
+        //#if MC >= 1.21
         rotation.set((float) pose.orientation.x, (float) pose.orientation.y, (float) pose.orientation.z, (float) pose.orientation.w);
         forwards.set(0, 0, -1).rotate(rotation);
         up.set(0, 1, 0).rotate(rotation);
         left.set(-1, 0, 0).rotate(rotation);
+        //#elif MC >= 1.19.3
+        // Before 1.21 the camera's rotation turns +Z (not -Z) to the view direction, so the eye orientation
+        // gets a half turn about its own up axis first. Particles and name tags face the camera with it.
+        rotation.set((float) pose.orientation.x, (float) pose.orientation.y, (float) pose.orientation.z, (float) pose.orientation.w)
+                .rotateY((float) Math.PI);
+        forwards.set(0, 0, 1).rotate(rotation);
+        up.set(0, 1, 0).rotate(rotation);
+        left.set(1, 0, 0).rotate(rotation);
+        //#else
+        // The same with Minecraft's own maths classes from before 1.19.3.
+        rotation.set((float) pose.orientation.x, (float) pose.orientation.y, (float) pose.orientation.z, (float) pose.orientation.w);
+        rotation.mul(com.mojang.math.Vector3f.YP.rotation((float) Math.PI));
+        forwards.set(0, 0, 1);
+        forwards.transform(rotation);
+        up.set(0, 1, 0);
+        up.transform(rotation);
+        left.set(1, 0, 0);
+        left.transform(rotation);
+        //#endif
         ai.resincore.resinvr.core.math.Vec3 f = pose.forward();
         yRot = MinecraftAngles.yRot(f);
         xRot = MinecraftAngles.xRot(f);

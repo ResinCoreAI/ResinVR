@@ -117,8 +117,10 @@ public final class HandItems {
     private static void rotate(PoseStack pose, Quaternionf q) {
         //#if MC >= 26.3
         pose.rotate(q);
-        //#else
+        //#elif MC >= 1.19.3
         pose.mulPose(q);
+        //#else
+        pose.mulPose(new com.mojang.math.Quaternion(q.x, q.y, q.z, q.w));
         //#endif
     }
 }
