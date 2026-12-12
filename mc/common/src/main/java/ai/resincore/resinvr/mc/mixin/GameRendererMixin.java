@@ -62,13 +62,22 @@ public abstract class GameRendererMixin {
             original.call(self, deltaTracker);
         }
     }
-    //#else
+    //#elif MC >= 1.20.5
     @WrapOperation(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(FJ)V"))
     private void resinvr$renderEyes(GameRenderer self, float partialTick, long nanos, Operation<Void> original) {
         ResinVrClient vr = ResinVrClient.get();
         if (vr == null || !vr.renderer().renderEyes(() -> original.call(self, partialTick, nanos))) {
             original.call(self, partialTick, nanos);
+        }
+    }
+    //#else
+    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(FJLcom/mojang/blaze3d/vertex/PoseStack;)V"))
+    private void resinvr$renderEyes(GameRenderer self, float partialTick, long nanos, PoseStack pose, Operation<Void> original) {
+        ResinVrClient vr = ResinVrClient.get();
+        if (vr == null || !vr.renderer().renderEyes(() -> original.call(self, partialTick, nanos, pose))) {
+            original.call(self, partialTick, nanos, pose);
         }
     }
     //#endif

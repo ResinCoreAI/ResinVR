@@ -20,7 +20,11 @@ public abstract class MouseHandlerMixin {
     @Shadow private double accumulatedDY;
 
     @Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true)
+    //#if MC >= 1.20.5
     private void resinvr$turn(double movementTime, CallbackInfo ci) {
+    //#else
+    private void resinvr$turn(CallbackInfo ci) {
+    //#endif
         ResinVrClient vr = ResinVrClient.get();
         //#if MC >= 1.21.9
         boolean invert = minecraft.options.invertMouseY().get();

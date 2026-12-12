@@ -63,8 +63,14 @@ public final class ControllerPointer {
         Vec3 origin = eye.add(aim.position.x, aim.position.y, aim.position.z);
         ai.resincore.resinvr.core.math.Vec3 f = aim.forward();
         Vec3 dir = new Vec3(f.x, f.y, f.z);
+        //#if MC >= 1.20.5
         double blockRange = mc.player.blockInteractionRange();
         double entityRange = mc.player.entityInteractionRange();
+        //#else
+        // Before 1.20.5 the reach comes from the game mode: 4.5 blocks (5 in creative), entities 3 (6 in creative).
+        double blockRange = mc.gameMode == null ? 4.5 : mc.gameMode.getPickRange();
+        double entityRange = mc.gameMode != null && mc.gameMode.hasFarPickRange() ? 6.0 : 3.0;
+        //#endif
         double reach = Math.max(blockRange, entityRange);
         Vec3 end = origin.add(dir.scale(reach));
 

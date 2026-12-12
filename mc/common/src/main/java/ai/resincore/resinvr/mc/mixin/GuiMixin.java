@@ -21,8 +21,10 @@ public abstract class GuiMixin {
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
     //#if MC >= 1.21
     private void resinvr$noCrosshair(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
-    //#else
+    //#elif MC >= 1.20.5
     private void resinvr$noCrosshair(GuiGraphics graphics, float partialTick, CallbackInfo ci) {
+    //#else
+    private void resinvr$noCrosshair(GuiGraphics graphics, CallbackInfo ci) {
     //#endif
         ResinVrClient vr = ResinVrClient.get();
         if (vr != null && vr.isVrFrame()) ci.cancel();
